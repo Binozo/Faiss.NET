@@ -1,3 +1,4 @@
+using Faiss.Exceptions;
 using Faiss.Cpu.Indexes.Binary;
 using Faiss.Tests.Infrastructure;
 using Xunit;
@@ -35,5 +36,15 @@ public class IndexBinaryFlatTests
         Assert.Equal(1, labels[1]);
         Assert.Equal(Oracles.Hamming(query, xb.AsSpan(0, CodeSize)), distances[0]);
         Assert.Equal(Oracles.Hamming(query, xb.AsSpan(CodeSize, CodeSize)), distances[1]);
+    }
+
+    [Fact]
+    public void Reconstruct_KeyOutOfRange_Throws()
+    {
+        using var index = new IndexBinaryFlat(Dimensions);
+        index.Add(2, new byte[2 * CodeSize]);
+
+        Assert.Throws<FaissNativeException>(() => index.Reconstruct(2));
+        Assert.Throws<FaissNativeException>(() => index.Reconstruct(1, 2));
     }
 }
