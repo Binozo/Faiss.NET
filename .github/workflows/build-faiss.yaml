@@ -1872,9 +1872,33 @@ jobs:
           docker buildx imagetools create \
             --tag ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest-rocm \
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}-rocm-amd64
+          
+  build-vector-data-extension:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+          dotnet-channel: LTS
+
+      - name: Pack NuGet Package
+        run: |
+          dotnet pack src/FaissNET.VectorData/Faiss.VectorData.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
+
+      - name: Upload NuGet Package
+        uses: actions/upload-artifact@v7
+        with:
+          name: faiss-vectordata-nupkg.zip
+          path: 'nupkg/*.nupkg'
 
   publish-github-packages:
-    needs: [pack, pack-gpu, pack-native, pack-native-gpu-cuda, pack-native-gpu-rocm, build-linux-pack, build-linux-cuda-pack, build-linux-cuda12-pack, build-linux-rocm-pack, build-macos-pack, build-windows-pack, docker-manifest]
+    needs: [pack, pack-gpu, pack-native, pack-native-gpu-cuda, pack-native-gpu-rocm, build-linux-pack, build-linux-cuda-pack, build-linux-cuda12-pack, build-linux-rocm-pack, build-macos-pack, build-windows-pack, docker-manifest, build-vector-data-extension]
     runs-on: ubuntu-24.04
     
     permissions:
