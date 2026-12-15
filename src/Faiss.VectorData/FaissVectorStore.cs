@@ -14,7 +14,7 @@ public sealed class FaissVectorStore : VectorStore
 {
     private readonly ConcurrentDictionary<string, FaissCollectionState> _collections = new();
     private readonly Lock _createLock = new();
-    
+
     private readonly FaissVectorStoreOptions? _options;
     internal IEmbeddingGenerator? DefaultEmbeddingGenerator => _options?.EmbeddingGenerator;
 
@@ -27,7 +27,7 @@ public sealed class FaissVectorStore : VectorStore
     {
         _options = options;
     }
-    
+
     public override VectorStoreCollection<TKey, TRecord> GetCollection<TKey, TRecord>(string name, VectorStoreCollectionDefinition? definition = null)
     {
         if (typeof(TRecord) == typeof(Dictionary<string, object?>))
@@ -35,8 +35,7 @@ public sealed class FaissVectorStore : VectorStore
 
         return new FaissCollection<TKey, TRecord>(this, name, new FaissCollectionOptions
         {
-            Definition = definition,
-            EmbeddingGenerator = _options?.EmbeddingGenerator,
+            Definition = definition
         });
     }
 

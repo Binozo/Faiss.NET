@@ -38,7 +38,7 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
         _options = options ?? new FaissCollectionOptions();
         Name = name;
 
-        IEmbeddingGenerator? generator = options?.EmbeddingGenerator ?? store.DefaultEmbeddingGenerator;
+        IEmbeddingGenerator? generator = options?.Definition?.EmbeddingGenerator ?? options?.EmbeddingGenerator ?? store.DefaultEmbeddingGenerator;
         _model = typeof(TRecord) == typeof(Dictionary<string, object?>)
             ? new FaissModelBuilder().BuildDynamic(options?.Definition ?? throw new ArgumentException("A dynamic collection requires a definition.", nameof(options)), generator)
             : new FaissModelBuilder().Build(typeof(TRecord), typeof(TKey), options?.Definition, generator);
