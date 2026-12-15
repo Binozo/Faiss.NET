@@ -178,8 +178,8 @@ jobs:
 
       - name: Prepare Native Libraries
         run: |
-          mkdir -p src/FaissNET.Linux/runtimes/linux-${{ matrix.arch }}/native/
-          cp artifacts/* src/FaissNET.Linux/runtimes/linux-${{ matrix.arch }}/native/
+          mkdir -p src/Faiss.Linux/runtimes/linux-${{ matrix.arch }}/native/
+          cp artifacts/* src/Faiss.Linux/runtimes/linux-${{ matrix.arch }}/native/
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -190,7 +190,7 @@ jobs:
       - name: Run Tests
         env:
           FAISSNET_BLAS: ${{ matrix.blas }}
-        run: dotnet test src/FaissNET.Tests/Faiss.Tests.csproj -c Release -p:ContinuousIntegrationBuild=true --blame-crash
+        run: dotnet test src/Faiss.Tests/Faiss.Tests.csproj -c Release -p:ContinuousIntegrationBuild=true --blame-crash
 
   build-linux-pack:
     needs: [test-linux]
@@ -221,8 +221,8 @@ jobs:
 
       - name: Prepare Native Runtimes
         run: |
-          cp x64/* src/FaissNET.Linux/runtimes/linux-x64/native/
-          cp arm64/* src/FaissNET.Linux/runtimes/linux-arm64/native/
+          cp x64/* src/Faiss.Linux/runtimes/linux-x64/native/
+          cp arm64/* src/Faiss.Linux/runtimes/linux-arm64/native/
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -232,7 +232,7 @@ jobs:
 
       - name: Pack NuGet Package
         run: |
-          dotnet pack src/FaissNET.Linux/Faiss.Linux.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
+          dotnet pack src/Faiss.Linux/Faiss.Linux.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
 
       - name: Upload NuGet Package
         uses: actions/upload-artifact@v7
@@ -357,8 +357,8 @@ jobs:
 
       - name: Prepare Native Runtimes
         run: |
-          cp x64-cuda/* src/FaissNET.Linux.Gpu.Cuda.x64/runtimes/linux-x64/native/
-          cp arm64-cuda/* src/FaissNET.Linux.Gpu.Cuda.arm64/runtimes/linux-arm64/native/
+          cp x64-cuda/* src/Faiss.Linux.Gpu.Cuda.x64/runtimes/linux-x64/native/
+          cp arm64-cuda/* src/Faiss.Linux.Gpu.Cuda.arm64/runtimes/linux-arm64/native/
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -368,9 +368,9 @@ jobs:
 
       - name: Pack NuGet Packages
         run: |
-          dotnet pack src/FaissNET.Linux.Gpu.Cuda.x64/Faiss.Linux.Gpu.Cuda.x64.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
-          dotnet pack src/FaissNET.Linux.Gpu.Cuda.arm64/Faiss.Linux.Gpu.Cuda.arm64.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
-          dotnet pack src/FaissNET.Linux.Gpu.Cuda/Faiss.Linux.Gpu.Cuda.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
+          dotnet pack src/Faiss.Linux.Gpu.Cuda.x64/Faiss.Linux.Gpu.Cuda.x64.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
+          dotnet pack src/Faiss.Linux.Gpu.Cuda.arm64/Faiss.Linux.Gpu.Cuda.arm64.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
+          dotnet pack src/Faiss.Linux.Gpu.Cuda/Faiss.Linux.Gpu.Cuda.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
 
       - name: Upload NuGet Packages
         uses: actions/upload-artifact@v7
@@ -493,8 +493,8 @@ jobs:
 
       - name: Prepare Native Runtimes
         run: |
-          cp x64-cuda12/* src/FaissNET.Linux.Gpu.Cuda12.x64/runtimes/linux-x64/native/
-          cp arm64-cuda12/* src/FaissNET.Linux.Gpu.Cuda12.arm64/runtimes/linux-arm64/native/
+          cp x64-cuda12/* src/Faiss.Linux.Gpu.Cuda12.x64/runtimes/linux-x64/native/
+          cp arm64-cuda12/* src/Faiss.Linux.Gpu.Cuda12.arm64/runtimes/linux-arm64/native/
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -504,9 +504,9 @@ jobs:
 
       - name: Pack NuGet Packages
         run: |
-          dotnet pack src/FaissNET.Linux.Gpu.Cuda12.x64/Faiss.Linux.Gpu.Cuda12.x64.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
-          dotnet pack src/FaissNET.Linux.Gpu.Cuda12.arm64/Faiss.Linux.Gpu.Cuda12.arm64.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
-          dotnet pack src/FaissNET.Linux.Gpu.Cuda12/Faiss.Linux.Gpu.Cuda12.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
+          dotnet pack src/Faiss.Linux.Gpu.Cuda12.x64/Faiss.Linux.Gpu.Cuda12.x64.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
+          dotnet pack src/Faiss.Linux.Gpu.Cuda12.arm64/Faiss.Linux.Gpu.Cuda12.arm64.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
+          dotnet pack src/Faiss.Linux.Gpu.Cuda12/Faiss.Linux.Gpu.Cuda12.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
 
       - name: Upload NuGet Packages
         uses: actions/upload-artifact@v7
@@ -655,7 +655,7 @@ jobs:
 
       - name: Prepare Native Runtimes
         run: |
-          cp x64-rocm/* src/FaissNET.Linux.Gpu.Rocm/runtimes/linux-x64/native/
+          cp x64-rocm/* src/Faiss.Linux.Gpu.Rocm/runtimes/linux-x64/native/
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -665,7 +665,7 @@ jobs:
 
       - name: Pack NuGet Package
         run: |
-          dotnet pack src/FaissNET.Linux.Gpu.Rocm/Faiss.Linux.Gpu.Rocm.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
+          dotnet pack src/Faiss.Linux.Gpu.Rocm/Faiss.Linux.Gpu.Rocm.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
 
       - name: Upload NuGet Package
         uses: actions/upload-artifact@v7
@@ -770,8 +770,8 @@ jobs:
 
       - name: Prepare Native Libraries
         run: |
-          mkdir -p src/FaissNET.MacOS/runtimes/osx-${{ matrix.arch }}/native/
-          cp artifacts/* src/FaissNET.MacOS/runtimes/osx-${{ matrix.arch }}/native/
+          mkdir -p src/Faiss.MacOS/runtimes/osx-${{ matrix.arch }}/native/
+          cp artifacts/* src/Faiss.MacOS/runtimes/osx-${{ matrix.arch }}/native/
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -780,7 +780,7 @@ jobs:
           dotnet-channel: LTS
 
       - name: Run Tests
-        run: dotnet test src/FaissNET.Tests/Faiss.Tests.csproj -c Release -p:ContinuousIntegrationBuild=true --blame-crash
+        run: dotnet test src/Faiss.Tests/Faiss.Tests.csproj -c Release -p:ContinuousIntegrationBuild=true --blame-crash
 
   build-macos-pack:
     needs: [test-macos]
@@ -805,8 +805,8 @@ jobs:
 
       - name: Prepare Native Runtimes
         run: |
-          cp x64/* src/FaissNET.MacOS/runtimes/osx-x64/native/
-          cp arm64/* src/FaissNET.MacOS/runtimes/osx-arm64/native/
+          cp x64/* src/Faiss.MacOS/runtimes/osx-x64/native/
+          cp arm64/* src/Faiss.MacOS/runtimes/osx-arm64/native/
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -816,7 +816,7 @@ jobs:
 
       - name: Pack NuGet Package
         run: |
-          dotnet pack src/FaissNET.MacOS/Faiss.MacOS.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
+          dotnet pack src/Faiss.MacOS/Faiss.MacOS.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
 
       - name: Upload NuGet Package
         uses: actions/upload-artifact@v7
@@ -1112,8 +1112,8 @@ jobs:
       - name: Prepare Native Libraries
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path src/FaissNET.Windows/runtimes/win-${{ matrix.arch }}/native/
-          Copy-Item artifacts/* src/FaissNET.Windows/runtimes/win-${{ matrix.arch }}/native/
+          New-Item -ItemType Directory -Force -Path src/Faiss.Windows/runtimes/win-${{ matrix.arch }}/native/
+          Copy-Item artifacts/* src/Faiss.Windows/runtimes/win-${{ matrix.arch }}/native/
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -1124,7 +1124,7 @@ jobs:
       - name: Run Tests
         env:
           FAISSNET_BLAS: ${{ matrix.blas }}
-        run: dotnet test src/FaissNET.Tests/Faiss.Tests.csproj -c Release -p:ContinuousIntegrationBuild=true --blame-crash
+        run: dotnet test src/Faiss.Tests/Faiss.Tests.csproj -c Release -p:ContinuousIntegrationBuild=true --blame-crash
         
       - name: Upload crash dumps / TestResults
         if: failure() || always()
@@ -1132,7 +1132,7 @@ jobs:
         with:
           name: test-results-win-${{ matrix.arch }}-${{ matrix.blas }}-${{ matrix.opt_level }}
           path: |
-            src/FaissNET.Tests/TestResults/**
+            src/Faiss.Tests/TestResults/**
             **/TestResults/**
           retention-days: 7
 
@@ -1165,8 +1165,8 @@ jobs:
 
       - name: Prepare Native Runtimes
         run: |
-          cp x64/* src/FaissNET.Windows/runtimes/win-x64/native/
-          cp arm64/* src/FaissNET.Windows/runtimes/win-arm64/native/
+          cp x64/* src/Faiss.Windows/runtimes/win-x64/native/
+          cp arm64/* src/Faiss.Windows/runtimes/win-arm64/native/
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -1176,7 +1176,7 @@ jobs:
 
       - name: Pack NuGet Package
         run: |
-          dotnet pack src/FaissNET.Windows/Faiss.Windows.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
+          dotnet pack src/Faiss.Windows/Faiss.Windows.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
 
       - name: Upload NuGet Package
         uses: actions/upload-artifact@v7
@@ -1394,7 +1394,7 @@ jobs:
 
       - name: Prepare Native Runtimes
         run: |
-          cp x64-cuda/* src/FaissNET.Windows.Gpu.Cuda/runtimes/win-x64/native/
+          cp x64-cuda/* src/Faiss.Windows.Gpu.Cuda/runtimes/win-x64/native/
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -1404,7 +1404,7 @@ jobs:
 
       - name: Pack NuGet Package
         run: |
-          dotnet pack src/FaissNET.Windows.Gpu.Cuda/Faiss.Windows.Gpu.Cuda.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
+          dotnet pack src/Faiss.Windows.Gpu.Cuda/Faiss.Windows.Gpu.Cuda.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
 
       - name: Upload NuGet Package
         uses: actions/upload-artifact@v7
@@ -1530,7 +1530,7 @@ jobs:
 
       - name: Pack NuGet Package
         run: |
-          dotnet pack src/FaissNET.Cpu/Faiss.Cpu.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
+          dotnet pack src/Faiss.Cpu/Faiss.Cpu.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
 
       - name: Upload NuGet Package
         uses: actions/upload-artifact@v7
@@ -1554,7 +1554,7 @@ jobs:
 
       - name: Pack NuGet Package
         run: |
-          dotnet pack src/FaissNET.Gpu/Faiss.Gpu.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
+          dotnet pack src/Faiss.Gpu/Faiss.Gpu.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
 
       - name: Upload NuGet Package
         uses: actions/upload-artifact@v7
@@ -1578,7 +1578,7 @@ jobs:
 
       - name: Pack NuGet Package
         run: |
-          dotnet pack src/FaissNET.Native/Faiss.Native.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
+          dotnet pack src/Faiss.Native/Faiss.Native.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
 
       - name: Upload NuGet Package
         uses: actions/upload-artifact@v7
@@ -1602,7 +1602,7 @@ jobs:
 
       - name: Pack NuGet Package
         run: |
-          dotnet pack src/FaissNET.Native.Gpu.Cuda/Faiss.Native.Gpu.Cuda.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
+          dotnet pack src/Faiss.Native.Gpu.Cuda/Faiss.Native.Gpu.Cuda.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
 
       - name: Upload NuGet Package
         uses: actions/upload-artifact@v7
@@ -1626,7 +1626,7 @@ jobs:
 
       - name: Pack NuGet Package
         run: |
-          dotnet pack src/FaissNET.Native.Gpu.Rocm/Faiss.Native.Gpu.Rocm.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
+          dotnet pack src/Faiss.Native.Gpu.Rocm/Faiss.Native.Gpu.Rocm.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
 
       - name: Upload NuGet Package
         uses: actions/upload-artifact@v7
@@ -1889,7 +1889,7 @@ jobs:
 
       - name: Pack NuGet Package
         run: |
-          dotnet pack src/FaissNET.VectorData/Faiss.VectorData.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
+          dotnet pack src/Faiss.VectorData/Faiss.VectorData.csproj -c Release -p:ContinuousIntegrationBuild=true -o ./nupkg
 
       - name: Upload NuGet Package
         uses: actions/upload-artifact@v7
