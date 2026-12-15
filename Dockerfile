@@ -35,26 +35,26 @@ FROM mcr.microsoft.com/dotnet/sdk:11.0-alpine-aot AS build
 ARG TARGETARCH
 WORKDIR /server
 
-COPY src/FaissNET.Linux/Faiss.Linux.csproj src/FaissNET.Linux/
-COPY src/FaissNET.Native/Faiss.Native.csproj src/FaissNET.Native/
+COPY src/Faiss.Linux/Faiss.Linux.csproj src/Faiss.Linux/
+COPY src/Faiss.Native/Faiss.Native.csproj src/Faiss.Native/
 
-COPY src/FaissNET.Core/Faiss.csproj src/FaissNET.Core/
-COPY src/FaissNET.Interop/Faiss.Interop.csproj src/FaissNET.Interop/
-COPY src/FaissNET.Cpu/Faiss.Cpu.csproj src/FaissNET.Cpu/
+COPY src/Faiss.Core/Faiss.csproj src/Faiss.Core/
+COPY src/Faiss.Interop/Faiss.Interop.csproj src/Faiss.Interop/
+COPY src/Faiss.Cpu/Faiss.Cpu.csproj src/Faiss.Cpu/
 
-COPY src/FaissNET.Server/Faiss.Server.csproj src/FaissNET.Server/
-RUN dotnet restore src/FaissNET.Server/Faiss.Server.csproj -a $TARGETARCH
+COPY src/Faiss.Server/Faiss.Server.csproj src/Faiss.Server/
+RUN dotnet restore src/Faiss.Server/Faiss.Server.csproj -a $TARGETARCH
 
-COPY src/FaissNET.Linux/ src/FaissNET.Linux/
-COPY src/FaissNET.Native/ src/FaissNET.Native/
+COPY src/Faiss.Linux/ src/Faiss.Linux/
+COPY src/Faiss.Native/ src/Faiss.Native/
 
-COPY src/FaissNET.Core/ src/FaissNET.Core/
-COPY src/FaissNET.Interop/ src/FaissNET.Interop/
-COPY src/FaissNET.Cpu/ src/FaissNET.Cpu/
+COPY src/Faiss.Core/ src/Faiss.Core/
+COPY src/Faiss.Interop/ src/Faiss.Interop/
+COPY src/Faiss.Cpu/ src/Faiss.Cpu/
 
-COPY src/FaissNET.Server/ src/FaissNET.Server/
+COPY src/Faiss.Server/ src/Faiss.Server/
 
-RUN dotnet publish src/FaissNET.Server/Faiss.Server.csproj -c Release -a $TARGETARCH -p:FaissRuntime=Linux -p:FaissBackend=Cpu -p:ContinuousIntegrationBuild=true --no-restore -o /server/app
+RUN dotnet publish src/Faiss.Server/Faiss.Server.csproj -c Release -a $TARGETARCH -p:FaissRuntime=Linux -p:FaissBackend=Cpu -p:ContinuousIntegrationBuild=true --no-restore -o /server/app
 
 FROM mcr.microsoft.com/dotnet/runtime-deps:11.0-alpine AS final
 
@@ -69,4 +69,4 @@ VOLUME /app/data
 
 USER $APP_UID
 EXPOSE 8080
-ENTRYPOINT ["./FaissNET.Server"]
+ENTRYPOINT ["./Faiss.NET.Server"]

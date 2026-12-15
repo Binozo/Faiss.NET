@@ -1,0 +1,27 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net9.0</TargetFramework>
+        <LangVersion>14</LangVersion>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <IsAotCompatible>true</IsAotCompatible>
+
+        <DebugType>embedded</DebugType>
+        <EmbedUntrackedSources>true</EmbedUntrackedSources>
+
+        <Deterministic>true</Deterministic>
+
+        <AssemblyName>Faiss.NET.Gpu</AssemblyName>
+
+        <PackageId>Faiss.NET.Gpu</PackageId>
+        <Description>GPU extension for Faiss.NET.</Description>
+        <PackageTags>faiss vector search similarity-search machine-learning ai knn hnsw embeddings gpu</PackageTags>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Faiss.Cpu\Faiss.Cpu.csproj" />
+    </ItemGroup>
+
+</Project>

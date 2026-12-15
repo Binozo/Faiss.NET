@@ -5,40 +5,41 @@
     <File Path="LICENSE" />
   </Folder>
   
-  <Project Path="src/FaissNET.Core/Faiss.csproj" />
-  <Project Path="src/FaissNET.Interop/Faiss.Interop.csproj" />
-  <Project Path="src/FaissNET.Cpu/Faiss.Cpu.csproj" />
+  <Project Path="src/Faiss.Core/Faiss.csproj" />
+  <Project Path="src/Faiss.Interop/Faiss.Interop.csproj" />
+  <Project Path="src/Faiss.Cpu/Faiss.Cpu.csproj" />
 
-  <Project Path="src/FaissNET.Tests/Faiss.Tests.csproj" />
+  <Project Path="src/Faiss.Tests/Faiss.Tests.csproj" />
 
   <Project Path="src/FaissNET.VectorData/Faiss.VectorData.csproj" />
+  <Project Path="src/Faiss.VectorData/Faiss.VectorData.csproj" />
   
   <Folder Name="/Native/">
-    <Project Path="src/FaissNET.Linux/Faiss.Linux.csproj" />
-    <Project Path="src/FaissNET.MacOS/Faiss.MacOS.csproj" />
-    <Project Path="src/FaissNET.Windows/Faiss.Windows.csproj" />
+    <Project Path="src/Faiss.Linux/Faiss.Linux.csproj" />
+    <Project Path="src/Faiss.MacOS/Faiss.MacOS.csproj" />
+    <Project Path="src/Faiss.Windows/Faiss.Windows.csproj" />
 
-    <Project Path="src/FaissNET.Native/Faiss.Native.csproj" />
+    <Project Path="src/Faiss.Native/Faiss.Native.csproj" />
   </Folder>
   
   <Folder Name="/Gpu/">
-    <Project Path="src/FaissNET.Gpu/Faiss.Gpu.csproj" />
-    <Project Path="src/FaissNET.Linux.Gpu.Cuda/Faiss.Linux.Gpu.Cuda.csproj" />
-    <Project Path="src/FaissNET.Linux.Gpu.Cuda.x64/Faiss.Linux.Gpu.Cuda.x64.csproj" />
-    <Project Path="src/FaissNET.Linux.Gpu.Cuda.arm64/Faiss.Linux.Gpu.Cuda.arm64.csproj" />
+    <Project Path="src/Faiss.Gpu/Faiss.Gpu.csproj" />
+    <Project Path="src/Faiss.Linux.Gpu.Cuda/Faiss.Linux.Gpu.Cuda.csproj" />
+    <Project Path="src/Faiss.Linux.Gpu.Cuda.x64/Faiss.Linux.Gpu.Cuda.x64.csproj" />
+    <Project Path="src/Faiss.Linux.Gpu.Cuda.arm64/Faiss.Linux.Gpu.Cuda.arm64.csproj" />
     
-    <Project Path="src/FaissNET.Linux.Gpu.Cuda12/Faiss.Linux.Gpu.Cuda12.csproj" />
-    <Project Path="src/FaissNET.Linux.Gpu.Cuda12.x64/Faiss.Linux.Gpu.Cuda12.x64.csproj" />
-    <Project Path="src/FaissNET.Linux.Gpu.Cuda12.arm64/Faiss.Linux.Gpu.Cuda12.arm64.csproj" />
+    <Project Path="src/Faiss.Linux.Gpu.Cuda12/Faiss.Linux.Gpu.Cuda12.csproj" />
+    <Project Path="src/Faiss.Linux.Gpu.Cuda12.x64/Faiss.Linux.Gpu.Cuda12.x64.csproj" />
+    <Project Path="src/Faiss.Linux.Gpu.Cuda12.arm64/Faiss.Linux.Gpu.Cuda12.arm64.csproj" />
 
-    <Project Path="src/FaissNET.Linux.Gpu.Rocm/Faiss.Linux.Gpu.Rocm.csproj" />
+    <Project Path="src/Faiss.Linux.Gpu.Rocm/Faiss.Linux.Gpu.Rocm.csproj" />
 
-    <Project Path="src/FaissNET.Windows.Gpu.Cuda/Faiss.Windows.Gpu.Cuda.csproj" />
+    <Project Path="src/Faiss.Windows.Gpu.Cuda/Faiss.Windows.Gpu.Cuda.csproj" />
 
-    <Project Path="src/FaissNET.Native.Gpu.Cuda/Faiss.Native.Gpu.Cuda.csproj" />
-    <Project Path="src/FaissNET.Native.Gpu.Rocm/Faiss.Native.Gpu.Rocm.csproj" />
+    <Project Path="src/Faiss.Native.Gpu.Cuda/Faiss.Native.Gpu.Cuda.csproj" />
+    <Project Path="src/Faiss.Native.Gpu.Rocm/Faiss.Native.Gpu.Rocm.csproj" />
     
-    <Project Path="src/FaissNET.Gpu.Tests/Faiss.Gpu.Tests.csproj" />
+    <Project Path="src/Faiss.Gpu.Tests/Faiss.Gpu.Tests.csproj" />
   </Folder>
   
   <Folder Name="/CI/">
@@ -50,5 +51,5 @@
     <File Path="Dockerfile.rocm" />
   </Folder>
 
-  <Project Path="src\FaissNET.Server\Faiss.Server.csproj" />
+  <Project Path="src\Faiss.Server\Faiss.Server.csproj" />
 </Solution>

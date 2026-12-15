@@ -1,0 +1,20 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net9.0</TargetFramework>
+        <NoWarn>$(NoWarn);NU5128</NoWarn>
+        <IncludeBuildOutput>false</IncludeBuildOutput>
+
+        <PackageId>Faiss.NET.Native</PackageId>
+        <Description>Cross-platform native binaries meta-package for Faiss.NET. Includes Linux, Windows, and macOS runtimes.</Description>
+        <PackageTags>faiss vector search similarity-search machine-learning ai knn hnsw embeddings linux windows macos cross-platform x64 arm64</PackageTags>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Faiss.Cpu\Faiss.Cpu.csproj" />
+        <ProjectReference Include="..\Faiss.Linux\Faiss.Linux.csproj" />
+        <ProjectReference Include="..\Faiss.Windows\Faiss.Windows.csproj" />
+        <ProjectReference Include="..\Faiss.MacOS\Faiss.MacOS.csproj" />
+    </ItemGroup>
+
+</Project>

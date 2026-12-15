@@ -1,0 +1,35 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net9.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <IsAotCompatible>true</IsAotCompatible>
+
+        <DebugType>embedded</DebugType>
+        <EmbedUntrackedSources>true</EmbedUntrackedSources>
+
+        <Deterministic>true</Deterministic>
+        
+        <AssemblyName>Faiss.NET</AssemblyName>
+
+        <PackageId>Faiss.NET.Interop</PackageId>
+        <Description>Modern C# bindings for Faiss.</Description>
+        <PackageTags>faiss vector search similarity-search machine-learning ai knn hnsw embeddings</PackageTags>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Compile Include="..\Faiss.Core\**\*.cs"
+                 Exclude="..\Faiss.Core\bin\**;..\Faiss.Core\obj\**"
+                 LinkBase="Core\%(RecursiveDir)" />
+
+        <Compile Include="..\Faiss.Interop\**\*.cs"
+                 Exclude="..\Faiss.Interop\bin\**;..\Faiss.Interop\obj\**"
+                 LinkBase="Interop\%(RecursiveDir)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Faiss.NET.Gpu" />
+    </ItemGroup>
+</Project>

@@ -1,0 +1,28 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net9.0</TargetFramework>
+        <IncludeBuildOutput>false</IncludeBuildOutput>
+
+        <NoWarn>$(NoWarn);NU5128</NoWarn>
+
+        <PackageId>Faiss.NET.Gpu.Native.Cuda.Windows</PackageId>
+        <Description>Native Windows (x64) CUDA binaries for the Faiss.NET GPU extension. Requires an NVIDIA GPU.</Description>
+        <PackageTags>faiss vector search similarity-search machine-learning ai knn hnsw embeddings windows gpu cuda nvidia x64</PackageTags>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Faiss.Gpu\Faiss.Gpu.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Content Include="runtimes\win-x64\native\*.dll">
+            <Pack>true</Pack>
+            <PackagePath>runtimes\win-x64\native\</PackagePath>
+
+            <Link>%(Filename)%(Extension)</Link>
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
+    </ItemGroup>
+
+</Project>
