@@ -140,7 +140,8 @@ public static class IndexExtensions
     }
 
     /// <summary>
-    /// Zero-allocation search for a single query. Caller provides the stackalloc buffers.
+    /// Zero-allocation search for a single query.
+    /// <c>-1</c>(-label) results get excluded.
     /// </summary>
     public static SearchResultView Search(this IFloatIndex index, ReadOnlySpan<float> queryVector, int k, Span<float> distances, Span<long> labels)
     {
@@ -154,7 +155,15 @@ public static class IndexExtensions
             throw new ArgumentException($"Labels buffer too small: {labels.Length} < {k}.", nameof(labels));
 
         index.Search(1, queryVector, k, distances, labels);
-        return new SearchResultView(distances, labels); // TODO: Cut off -1 labels
+
+        int resultCount = 0;
+        for (int i = 0; i < labels.Length; i++)
+        {
+            if (labels[i] == -1) break;
+            resultCount++;
+        }        
+        
+        return new SearchResultView(distances[..resultCount], labels[..resultCount]);
     }
 
     /// <summary>
@@ -265,20 +274,6 @@ public static class IndexExtensions
             ArrayPool<long>.Shared.Return(labels);
             throw;
         }
-    }
-
-    /// <summary>
-    /// Gets the nearest labels without distance. Caller provides the stackalloc buffer.
-    /// </summary>
-    public static void Assign(this IFloatIndex index, ReadOnlySpan<float> queryVector, int k, Span<long> labels)
-    {
-        if (queryVector.Length != index.Dimensions)
-            throw new ArgumentException($"Query has {queryVector.Length} dimensions, expected {index.Dimensions}.", nameof(queryVector));
-
-        if (labels.Length < k)
-            throw new ArgumentException($"Labels buffer too small: {labels.Length} < {k}.", nameof(labels));
-
-        index.Assign(1, queryVector, k, labels);
     }
 
     /// <summary>
