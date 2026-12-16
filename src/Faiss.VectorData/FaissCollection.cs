@@ -153,7 +153,7 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
                 try
                 {
                     for (int i = 0; i < vectors.Length; i++)
-                        Array.Copy(vectors[i], 0, buffer, i, state.Index.Dimensions);
+                        Array.Copy(vectors[i], 0, buffer, i * state.Index.Dimensions, state.Index.Dimensions);
                     
                     if (state.Index is IIDMappedFloatIndex mappedFloatIndex)
                         mappedFloatIndex.Add(vectors.Length, buffer, ids);
