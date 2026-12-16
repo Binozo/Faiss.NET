@@ -111,10 +111,34 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
 
         var state = GetState();
 
-        foreach (var batch in records.Chunk(_options.BatchSize))
+        foreach (var chunk in records.Chunk(_options.BatchSize))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            
+
+            object[] chunkKeys = new object[chunk.Length];
+            var lastIndexByKey = new Dictionary<object, int>(chunk.Length);
+            for (int i = 0; i < chunk.Length; i++)
+            {
+                chunkKeys[i] = GetOrGenerateKey(chunk[i]);
+                lastIndexByKey[chunkKeys[i]] = i;
+            }
+
+            TRecord[] batch = chunk;
+            object[] keys = chunkKeys;
+            if (lastIndexByKey.Count < chunk.Length)
+            {
+                batch = new TRecord[lastIndexByKey.Count];
+                keys = new object[lastIndexByKey.Count];
+                int n = 0;
+                for (int i = 0; i < chunk.Length; i++)
+                {
+                    if (lastIndexByKey[chunkKeys[i]] != i)
+                        continue;
+                    batch[n] = chunk[i];
+                    keys[n++] = chunkKeys[i];
+                }
+            }
+
             float[][] vectors = await GetVectorsAsync(batch, state, cancellationToken).ConfigureAwait(false);
             long[] ids = new long[vectors.Length];
             HashSet<long> toBeDeletedIds = new HashSet<long>();
@@ -124,10 +148,7 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
             {
                 for (int i = 0; i < batch.Length; i++)
                 {
-                    TRecord record = batch[i];
-                    object key = GetOrGenerateKey(record);
-
-                    if (state.KeyToId.TryGetValue(key, out long existingId))
+                    if (state.KeyToId.TryGetValue(keys[i], out long existingId))
                     {
                         toBeDeletedIds.Add(existingId);
                     }
@@ -136,11 +157,18 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
                     ids[i] = id;
                 }
 
-                if (state is not AppendOnlyFloatFaissCollectionState && toBeDeletedIds.Count > 0 && state.Index is IIDRemovableFloatIndex removableFloatIndex)
+                if (toBeDeletedIds.Count > 0)
                 {
-                    using var removeSelector = new IDSelectorBatch(toBeDeletedIds.ToArray());
-                    long numRemoved = removableFloatIndex.RemoveIds(removeSelector);
-                    // Throw if numRemoved < toBeDeletedIds.Count? Or just ignore?
+                    if (state is AppendOnlyFloatFaissCollectionState appendOnlyState)
+                    {
+                        appendOnlyState.DeletedRecords.UnionWith(toBeDeletedIds);
+                    }
+                    else if (state.Index is IIDRemovableFloatIndex removableFloatIndex)
+                    {
+                        using var removeSelector = new IDSelectorBatch(toBeDeletedIds.ToArray());
+                        long numRemoved = removableFloatIndex.RemoveIds(removeSelector);
+                        // Throw if numRemoved < toBeDeletedIds.Count? Or just ignore?
+                    }
                 }
                 // TODO: Also support binary
 
@@ -169,7 +197,7 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
                 for (int i = 0; i < batch.Length; i++)
                 {
                     TRecord record = batch[i];
-                    object key = GetOrGenerateKey(record);
+                    object key = keys[i];
 
                     long id = ids[i];
                     state.KeyToId[key] = id;
