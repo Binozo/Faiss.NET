@@ -351,12 +351,15 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
                 else
                     paramsFloatSearchIndex.Search(1, query, count, distances, labels);
 
-                for (int i = options.Skip; i < labels.Length; i++)
+                int skipped = 0;
+                for (int i = 0; i < labels.Length && hits.Count < top; i++)
                 {
                     float score = FaissMapping.PreProcessIndexSearchResult(state.DistanceFunction, distances[i]);
                     if(labels[i] == -1 || !state.Records.ContainsKey(labels[i]))
                         continue;
                     if(options.ScoreThreshold is not null && (higherIsBetter ? score < options.ScoreThreshold : score > options.ScoreThreshold))
+                        continue;
+                    if (skipped++ < options.Skip)
                         continue;
 
                     hits.Add((labels[i], score));
