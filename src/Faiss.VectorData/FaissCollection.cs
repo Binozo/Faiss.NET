@@ -335,31 +335,21 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
                 Span<float> distances = stackalloc float[count];
                 Span<long> labels = stackalloc long[count];
 
-                if (allowedIds is not null && disallowedIds is not null)
-                {
-                    using var allowedBatch = new IDSelectorBatch(allowedIds.ToArray());
-                    using var disallowedBatch = new IDSelectorBatch(disallowedIds.ToArray());
-                    using var notDisallowed = new IDSelectorNot(disallowedBatch);
-                    using var selector = new IDSelectorAnd(allowedBatch, notDisallowed);
-                    using var searchParameters = new SearchParameters(selector);
-                    paramsFloatSearchIndex.SearchWithParams(1, query, top, searchParameters, distances, labels);
-                }
                 if (allowedIds is not null)
                 {
                     using var allowedBatch = new IDSelectorBatch(allowedIds.ToArray());
                     using var searchParameters = new SearchParameters(allowedBatch);
-                    paramsFloatSearchIndex.SearchWithParams(1, query, top, searchParameters, distances, labels);
+                    paramsFloatSearchIndex.SearchWithParams(1, query, count, searchParameters, distances, labels);
                 }
-
-                if (disallowedIds is not null)
+                else if (disallowedIds is { Count: > 0 })
                 {
                     using var disallowedBatch = new IDSelectorBatch(disallowedIds.ToArray());
                     using var notDisallowed = new IDSelectorNot(disallowedBatch);
                     using var searchParameters = new SearchParameters(notDisallowed);
-                    paramsFloatSearchIndex.SearchWithParams(1, query, top, searchParameters, distances, labels);
+                    paramsFloatSearchIndex.SearchWithParams(1, query, count, searchParameters, distances, labels);
                 }
                 else
-                    paramsFloatSearchIndex.Search(1, query, top, distances, labels);
+                    paramsFloatSearchIndex.Search(1, query, count, distances, labels);
 
                 for (int i = options.Skip; i < labels.Length; i++)
                 {
