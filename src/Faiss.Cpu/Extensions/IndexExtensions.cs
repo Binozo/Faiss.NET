@@ -253,6 +253,20 @@ public static class IndexExtensions
     /// <summary>
     /// Gets the nearest labels without distance.
     /// </summary>
+    public static void Assign(this IFloatIndex index, ReadOnlySpan<float> queryVector, int k, Span<long> labels)
+    {
+        if (queryVector.Length != index.Dimensions)
+            throw new ArgumentException($"Query has {queryVector.Length} dimensions, expected {index.Dimensions}.", nameof(queryVector));
+
+        if (labels.Length < k)
+            throw new ArgumentException($"Labels buffer too small: {labels.Length} < {k}.", nameof(labels));
+
+        index.Assign(1, queryVector, k, labels);
+    }
+
+    /// <summary>
+    /// Gets the nearest labels without distance using multiple query vectors.
+    /// </summary>
     public static AssignResultSpan Assign(this IFloatIndex index, ReadOnlySpan<float> queryVectors, int k)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(k);
