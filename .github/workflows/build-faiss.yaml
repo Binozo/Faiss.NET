@@ -839,9 +839,9 @@ jobs:
             blas: openblas
             llvm_asset: LLVM-22.1.8-win64.exe
             lto: OFF
-            # DYNAMIC_ARCH builds kernels for many x64 CPUs, picks the best at runtime
             openblas_flags: >-
               -DDYNAMIC_ARCH=ON
+              -DTARGET=PRESCOTT
           - arch: x64
             runner: windows-2025
             opt_level: dd
@@ -1197,9 +1197,13 @@ jobs:
             opt_level: generic
             msvc_arch: amd64
             llvm_asset: LLVM-22.1.8-win64.exe
-            # DYNAMIC_ARCH builds kernels for many x64 CPUs, picks the best at runtime
+            # DYNAMIC_ARCH builds kernels for many x64 CPUs, picks the best at runtime.
+            # TARGET pins the baseline: without it, getarch probes the build host and,
+            # on an AVX-512 runner, sets HAVE_AVX512VL globally, so the ZEN kernels get
+            # -march=znver4 and crash with STATUS_ILLEGAL_INSTRUCTION on Zen2/Zen3.
             openblas_flags: >-
               -DDYNAMIC_ARCH=ON
+              -DTARGET=PRESCOTT
     runs-on: ${{ matrix.runner }}
 
     env:
