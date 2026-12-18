@@ -23,7 +23,11 @@ record IndexEntry : IDisposable
         UpdatedAt = DateTimeOffset.UtcNow;
     }
 
-    public void Dispose() => Index.Dispose();
+    public void Dispose()
+    {
+        LockSlim.Dispose();
+        Index.Dispose();
+    }
 }
 
 public class IndexManager : IDisposable
