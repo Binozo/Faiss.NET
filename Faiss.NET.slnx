@@ -11,7 +11,6 @@
 
   <Project Path="src/Faiss.Tests/Faiss.Tests.csproj" />
 
-  <Project Path="src/FaissNET.VectorData/Faiss.VectorData.csproj" />
   <Project Path="src/Faiss.VectorData/Faiss.VectorData.csproj" />
   
   <Folder Name="/Native/">
