@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Faiss.Cpu.Indexes.Factory;
@@ -161,7 +162,7 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
                 {
                     if (state is AppendOnlyFloatFaissCollectionState appendOnlyState)
                     {
-                        appendOnlyState.DeletedRecords.UnionWith(toBeDeletedIds);
+                        appendOnlyState.MarkDeleted(toBeDeletedIds);
                     }
                     else if (state.Index is IIDRemovableFloatIndex removableFloatIndex)
                     {
@@ -244,29 +245,41 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
     private static bool NeedsGeneration(VectorPropertyModel vectorProperty)
         => vectorProperty.Type != vectorProperty.EmbeddingType;
     public override Task DeleteAsync(TKey key, CancellationToken cancellationToken = default)
+        => DeleteAsync([key], cancellationToken);
+
+    public override Task DeleteAsync(IEnumerable<TKey> keys, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(keys);
+
         var state = GetState();
 
         state.Lock.EnterWriteLock();
         try
         {
-            if (state.KeyToId.Remove(key, out long id))
+            List<long> ids = new();
+            foreach (TKey key in keys)
             {
-                state.Records.Remove(id);
+                if (state.KeyToId.Remove(key, out long id))
+                    ids.Add(id);
+            }
+
+            if (ids.Count > 0)
+            {
+                foreach (long id in ids)
+                    state.Records.Remove(id);
 
                 if (state is AppendOnlyFloatFaissCollectionState appendOnlyFloatFaissCollectionState)
                 {
-                    appendOnlyFloatFaissCollectionState.DeletedRecords.Add(id);
+                    appendOnlyFloatFaissCollectionState.MarkDeleted(ids);
                 }
                 else
                 {
-                    using var selector = new IDSelectorBatch([id]);
+                    using var selector = new IDSelectorBatch(CollectionsMarshal.AsSpan(ids));
                     if(state.Index is IIDRemovableFloatIndex index)
                         index.RemoveIds(selector);
                     else
                         throw new NotSupportedException("Cannot remove ids from index");
                 }
-
             }
         }
         catch (FaissException exception)
@@ -323,10 +336,6 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
                 }
             }
             
-            HashSet<long>? disallowedIds = null;
-            if (state is AppendOnlyFloatFaissCollectionState appendOnlyFloatFaissCollectionState)
-                disallowedIds = appendOnlyFloatFaissCollectionState.DeletedRecords;
-
             int count = top + options.Skip;
             List<(long, float)> hits = new(top); // Label, Distance/Score
 
@@ -341,13 +350,8 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
                     using var searchParameters = new SearchParameters(allowedBatch);
                     paramsFloatSearchIndex.SearchWithParams(1, query, count, searchParameters, distances, labels);
                 }
-                else if (disallowedIds is { Count: > 0 })
-                {
-                    using var disallowedBatch = new IDSelectorBatch(disallowedIds.ToArray());
-                    using var notDisallowed = new IDSelectorNot(disallowedBatch);
-                    using var searchParameters = new SearchParameters(notDisallowed);
-                    paramsFloatSearchIndex.SearchWithParams(1, query, count, searchParameters, distances, labels);
-                }
+                else if (state is AppendOnlyFloatFaissCollectionState { ExcludeDeletedParameters: { } excludeDeleted })
+                    paramsFloatSearchIndex.SearchWithParams(1, query, count, excludeDeleted, distances, labels);
                 else
                     paramsFloatSearchIndex.Search(1, query, count, distances, labels);
 
