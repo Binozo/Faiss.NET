@@ -301,11 +301,11 @@ public static class IndexExtensions
     }
 
     /// <summary>
-    /// Trains the index using a representative sample of your dataset which can take a while.
+    /// Trains the index using a representative sample of your dataset.
     /// </summary>
     /// <param name="index"></param>
     /// <param name="vectors">The sample vectors to learn from.</param>
-    public static async Task TrainAsync(this ITrainableFloatIndex index, IReadOnlyList<ReadOnlyMemory<float>> vectors)
+    public static void Train(this ITrainableFloatIndex index, IReadOnlyList<ReadOnlyMemory<float>> vectors)
     {
         if (vectors.Count == 0) return;
 
@@ -327,7 +327,7 @@ public static class IndexExtensions
                 source.CopyTo(destination.Slice(i * index.Dimensions, index.Dimensions));
             }
 
-            await index.TrainAsync(vectors.Count, new ReadOnlyMemory<float>(buffer, 0, totalFloats));
+            index.Train(vectors.Count, new ReadOnlyMemory<float>(buffer, 0, totalFloats));
         }
         finally
         {

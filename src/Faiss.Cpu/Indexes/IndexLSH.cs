@@ -29,7 +29,7 @@ public sealed class IndexLSH : FloatIndex, IIDSequentialFloatIndex, ITrainableFl
 
     public bool IsTrained => TrainableFloatIndexImpl.IsTrained(this);
 
-    public Task TrainAsync(long count, ReadOnlyMemory<float> vectors) => TrainableFloatIndexImpl.TrainAsync(this, count, vectors);
+    public void Train(long count, ReadOnlyMemory<float> vectors) => TrainableFloatIndexImpl.Train(this, count, vectors);
 
     public void Add(long count, ReadOnlySpan<float> vectors)
     {

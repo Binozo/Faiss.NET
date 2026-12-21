@@ -26,9 +26,9 @@ public class IndexBinaryIVFTests
     }
 
     [Fact]
-    public async Task SearchWithParams_BaseParameters_Rejected()
+    public void SearchWithParams_BaseParameters_Rejected()
     {
-        using var index = await CreateAsync();
+        using var index = Create();
         using var parameters = new SearchParameters();
 
         var distances = new int[1];
@@ -42,9 +42,9 @@ public class IndexBinaryIVFTests
     }
 
     [Fact]
-    public async Task SearchWithParams_Selector_Rejected()
+    public void SearchWithParams_Selector_Rejected()
     {
-        using var index = await CreateAsync();
+        using var index = Create();
         using var selector = IDSelector.Batch(0, 1);
         using var parameters = new SearchParametersIVF(nprobe: Nlist, maxCodes: 0, selector);
 
@@ -60,9 +60,9 @@ public class IndexBinaryIVFTests
     }
 
     [Fact]
-    public async Task MaxCodes_CapsTheScannedCodes()
+    public void MaxCodes_CapsTheScannedCodes()
     {
-        using var index = await CreateAsync();
+        using var index = Create();
         var query = Vectors.RandomBinary(seed: 42, count: 1, bitDimensions: Dimensions);
         var distances = new int[8];
         var labels = new long[8];
@@ -76,10 +76,10 @@ public class IndexBinaryIVFTests
     }
 
     [Fact]
-    public async Task ImbalanceFactor_EmptyIsNaN_SingleListIsNlist()
+    public void ImbalanceFactor_EmptyIsNaN_SingleListIsNlist()
     {
         using var empty = new IndexBinaryIVF(Dimensions, Nlist, hnswM: null);
-        await empty.TrainAsync(64, Vectors.RandomBinary(seed: 40, count: 64, bitDimensions: Dimensions));
+        empty.Train(64, Vectors.RandomBinary(seed: 40, count: 64, bitDimensions: Dimensions));
         Assert.True(double.IsNaN(empty.ImbalanceFactor), "An empty index has no distribution (0/0).");
 
         empty.Add(4, new byte[4 * CodeSize]);
@@ -90,9 +90,9 @@ public class IndexBinaryIVFTests
     // while the heap path (faiss IndexBinaryIVF_impl.h:195-260 vs IndexBinaryIVF.cpp:369-372) silently only returns -1.
 
     [Fact]
-    public async Task CountingSearch_WithoutCodeBudget_Throws()
+    public void CountingSearch_WithoutCodeBudget_Throws()
     {
-        using var index = await CreateAsync();
+        using var index = Create();
         index.UseHeap = false;
         var query = new byte[CodeSize];
 
@@ -103,9 +103,9 @@ public class IndexBinaryIVFTests
     }
 
     [Fact]
-    public async Task CountingSearch_PerCallCodeBudget_OverridesTheIndexDefault()
+    public void CountingSearch_PerCallCodeBudget_OverridesTheIndexDefault()
     {
-        using var index = await CreateAsync();
+        using var index = Create();
         index.UseHeap = false;
         using var parameters = new SearchParametersIVF(nprobe: Nlist, maxCodes: int.MaxValue);
         var labels = new long[2];
@@ -116,9 +116,9 @@ public class IndexBinaryIVFTests
     }
 
     [Fact]
-    public async Task CountingSearch_WithCodeBudget_MatchesHeapDistances()
+    public void CountingSearch_WithCodeBudget_MatchesHeapDistances()
     {
-        using var index = await CreateAsync();
+        using var index = Create();
         var queries = Vectors.RandomBinary(seed: 43, count: 3, bitDimensions: Dimensions);
         var (heapDistances, _) = Search(index, queries, 3, k: 4);
 
@@ -131,19 +131,19 @@ public class IndexBinaryIVFTests
     }
 
     [Fact]
-    public async Task PerInvlistSearch_FewerQueriesThanLists_Throws()
+    public void PerInvlistSearch_FewerQueriesThanLists_Throws()
     {
-        using var index = await CreateAsync();
+        using var index = Create();
         index.PerInvlistSearch = true;
 
         Assert.Throws<ArgumentOutOfRangeException>(() => index.Search(1, new byte[CodeSize], 2, new int[2], new long[2]));
     }
 
     [Fact]
-    public async Task PerInvlistSearch_EnoughProbesButFewerQueriesThanLists_Throws()
+    public void PerInvlistSearch_EnoughProbesButFewerQueriesThanLists_Throws()
     {
         using var index = new IndexBinaryIVF(Dimensions, nlist: 4, hnswM: null);
-        await index.TrainAsync(64, Vectors.RandomBinary(seed: 47, count: 64, bitDimensions: Dimensions));
+        index.Train(64, Vectors.RandomBinary(seed: 47, count: 64, bitDimensions: Dimensions));
         index.Add(8, Vectors.RandomBinary(seed: 48, count: 8, bitDimensions: Dimensions));
         index.NProbe = 4;
         index.PerInvlistSearch = true;
@@ -152,9 +152,9 @@ public class IndexBinaryIVFTests
     }
 
     [Fact]
-    public async Task PerInvlistSearch_WithCodeBudget_Throws()
+    public void PerInvlistSearch_WithCodeBudget_Throws()
     {
-        using var index = await CreateAsync();
+        using var index = Create();
         index.PerInvlistSearch = true;
         index.MaxCodes = 3;
         var queries = Vectors.RandomBinary(seed: 44, count: 4, bitDimensions: Dimensions);
@@ -163,9 +163,9 @@ public class IndexBinaryIVFTests
     }
 
     [Fact]
-    public async Task PerInvlistSearch_BatchOfAtLeastNlistQueries_MatchesHeapSearch()
+    public void PerInvlistSearch_BatchOfAtLeastNlistQueries_MatchesHeapSearch()
     {
-        using var index = await CreateAsync();
+        using var index = Create();
         var queries = Vectors.RandomBinary(seed: 45, count: 4, bitDimensions: Dimensions);
         var (heapDistances, _) = Search(index, queries, 4, k: 3);
 
@@ -183,11 +183,11 @@ public class IndexBinaryIVFTests
         return (distances, labels);
     }
 
-    private static async Task<IndexBinaryIVF> CreateAsync()
+    private static IndexBinaryIVF Create()
     {
         var index = new IndexBinaryIVF(Dimensions, Nlist, hnswM: null);
         var train = Vectors.RandomBinary(seed: 40, count: 64, bitDimensions: Dimensions);
-        await index.TrainAsync(64, train);
+        index.Train(64, train);
 
         index.NProbe = Nlist;
         index.Add(8, Vectors.RandomBinary(seed: 41, count: 8, bitDimensions: Dimensions));

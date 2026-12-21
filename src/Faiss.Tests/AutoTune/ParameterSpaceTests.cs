@@ -44,12 +44,12 @@ public class ParameterSpaceTests
     }
 
     [Fact]
-    public async Task SetParameters_ByCombinationNo_WithAnEmptyRange_Throws()
+    public void SetParameters_ByCombinationNo_WithAnEmptyRange_Throws()
     {
         using var space = new ParameterSpace();
         space.AddRange("nprobe");
 
-        using var index = await CreateIndexAsync();
+        using var index = CreateIndex();
 
         Assert.Throws<InvalidOperationException>(() => space.SetParameters(index, 0));
     }
@@ -64,10 +64,10 @@ public class ParameterSpaceTests
     }
 
     [Fact]
-    public async Task SetParameter_AppliesTheValueToTheIndex()
+    public void SetParameter_AppliesTheValueToTheIndex()
     {
         using var space = new ParameterSpace();
-        using var index = await CreateIndexAsync();
+        using var index = CreateIndex();
 
         Assert.Equal(1, index.Nprobe);
 
@@ -77,20 +77,20 @@ public class ParameterSpaceTests
     }
 
     [Fact]
-    public async Task SetParameter_UnknownName_Throws()
+    public void SetParameter_UnknownName_Throws()
     {
         using var space = new ParameterSpace();
-        using var index = await CreateIndexAsync();
+        using var index = CreateIndex();
 
         Assert.Throws<FaissNativeException>(() => space.SetParameter(index, "not_a_parameter", 1));
         Assert.Equal(1, index.Nprobe);
     }
 
     [Fact]
-    public async Task SetParameters_ByDescription_AppliesEveryAssignment()
+    public void SetParameters_ByDescription_AppliesEveryAssignment()
     {
         using var space = new ParameterSpace();
-        using var index = await CreateIndexAsync();
+        using var index = CreateIndex();
 
         space.SetParameters(index, "nprobe=3");
 
@@ -98,19 +98,19 @@ public class ParameterSpaceTests
     }
 
     [Fact]
-    public async Task SetParameters_UnknownKeyInDescription_Throws()
+    public void SetParameters_UnknownKeyInDescription_Throws()
     {
         using var space = new ParameterSpace();
-        using var index = await CreateIndexAsync();
+        using var index = CreateIndex();
 
         Assert.Throws<FaissNativeException>(() => space.SetParameters(index, "bogus=3"));
     }
 
     [Fact]
-    public async Task SetParameter_ChangesSearchBehaviour()
+    public void SetParameter_ChangesSearchBehaviour()
     {
         using var space = new ParameterSpace();
-        using var index = await CreateIndexAsync();
+        using var index = CreateIndex();
 
         var vectors = Vectors.Random(seed: 161, count: 64, dimensions: Dimensions);
         index.Add(64, vectors);
@@ -142,12 +142,12 @@ public class ParameterSpaceTests
         Assert.Throws<ObjectDisposedException>(() => _ = space.CombinationCount);
     }
 
-    private static async Task<IndexIVFFlat<IndexFlatL2>> CreateIndexAsync()
+    private static IndexIVFFlat<IndexFlatL2> CreateIndex()
     {
         var quantizer = new IndexFlatL2(Dimensions);
         var index = new IndexIVFFlat<IndexFlatL2>(quantizer, nlist: Nlist);
 
-        await index.TrainAsync(256, Vectors.Random(seed: 160, count: 256, dimensions: Dimensions));
+        index.Train(256, Vectors.Random(seed: 160, count: 256, dimensions: Dimensions));
 
         return index;
     }

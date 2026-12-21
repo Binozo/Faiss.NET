@@ -108,7 +108,7 @@ public class IndexShardsTests
     }
 
     [Fact]
-    public async Task TrainAsync_TrainsEveryShard()
+    public void Train_TrainsEveryShard()
     {
         using var shards = new IndexShards(Dimensions);
         var first = new IndexIVFFlat<IndexFlatL2>(new IndexFlatL2(Dimensions), 2, ownQuantizer: true);
@@ -117,7 +117,7 @@ public class IndexShardsTests
         shards.AddIndex(second);
 
         Assert.False(shards.IsTrained);
-        await shards.TrainAsync(64, Vectors.Random(seed: 892, count: 64, dimensions: Dimensions));
+        shards.Train(64, Vectors.Random(seed: 892, count: 64, dimensions: Dimensions));
 
         Assert.True(shards.IsTrained);
         shards.Add(4, Vectors.Random(seed: 893, count: 4, dimensions: Dimensions));
@@ -142,7 +142,7 @@ public class IndexShardsTests
     }
 
     [Fact]
-    public async Task TrainedStateMismatch_IsRejectedInBothDirections()
+    public void TrainedStateMismatch_IsRejectedInBothDirections()
     {
         var train = Vectors.Random(seed: 894, count: 80, dimensions: Dimensions);
 
@@ -157,7 +157,7 @@ public class IndexShardsTests
         using (var trained = new IndexIVFFlat<IndexFlatL2>(q2, 2))
         {
             shards.AddIndex(untrained);
-            await trained.TrainAsync(80, train);
+            trained.Train(80, train);
 
             Assert.Throws<ArgumentException>(() => shards.AddIndex(trained));
             Assert.Equal(1, shards.Count);
@@ -169,7 +169,7 @@ public class IndexShardsTests
         using (var trained = new IndexIVFFlat<IndexFlatL2>(q3, 2))
         using (var untrained = new IndexIVFFlat<IndexFlatL2>(q4, 2))
         {
-            await trained.TrainAsync(80, train);
+            trained.Train(80, train);
             shards.AddIndex(trained);
 
             Assert.Throws<FaissUntrainedException>(() => shards.AddIndex(untrained));
@@ -244,17 +244,17 @@ public class IndexShardsTests
 
     /// <summary>faiss clears the shards' own trained flag on reset although every shard stays trained.</summary>
     [Fact]
-    public async Task Reset_KeepsShardsTrainedAndAcceptsTrainedShards()
+    public void Reset_KeepsShardsTrainedAndAcceptsTrainedShards()
     {
         using var shards = new IndexShards(Dimensions);
-        shards.AddIndex(await TrainedIvf(seed: 901));
+        shards.AddIndex(TrainedIvf(seed: 901));
         shards.Add(4, Vectors.Random(seed: 902, count: 4, dimensions: Dimensions));
 
         shards.Reset();
 
         Assert.Equal(0, shards.TotalCount);
         Assert.True(shards.IsTrained);
-        shards.AddIndex(await TrainedIvf(seed: 903));
+        shards.AddIndex(TrainedIvf(seed: 903));
         Assert.Equal(2, shards.Count);
 
         shards.Add(4, Vectors.Random(seed: 904, count: 4, dimensions: Dimensions));
@@ -262,10 +262,10 @@ public class IndexShardsTests
     }
 
     [Fact]
-    public async Task Reset_StillRejectsUntrainedShards()
+    public void Reset_StillRejectsUntrainedShards()
     {
         using var shards = new IndexShards(Dimensions, ownIndices: false);
-        using var trained = await TrainedIvf(seed: 905);
+        using var trained = TrainedIvf(seed: 905);
         using var untrained = new IndexIVFFlat<IndexFlatL2>(new IndexFlatL2(Dimensions), 2, ownQuantizer: true);
         shards.AddIndex(trained);
 
@@ -284,7 +284,7 @@ public class IndexShardsTests
     }
 
     [Fact]
-    public async Task IsTrained_FollowsTheShards()
+    public void IsTrained_FollowsTheShards()
     {
         using var ivfShards = new IndexShards(Dimensions);
         ivfShards.AddIndex(new IndexIVFFlat<IndexFlatL2>(new IndexFlatL2(Dimensions), 2, ownQuantizer: true));
@@ -294,7 +294,7 @@ public class IndexShardsTests
         Assert.False(ivfShards.IsTrained);
         Assert.True(flatShards.IsTrained);
 
-        await ivfShards.TrainAsync(64, Vectors.Random(seed: 906, count: 64, dimensions: Dimensions));
+        ivfShards.Train(64, Vectors.Random(seed: 906, count: 64, dimensions: Dimensions));
 
         Assert.True(ivfShards.IsTrained);
     }
@@ -319,10 +319,10 @@ public class IndexShardsTests
         Assert.False(shards.IsTrained);
     }
 
-    private static async Task<IndexIVFFlat<IndexFlatL2>> TrainedIvf(int seed)
+    private static IndexIVFFlat<IndexFlatL2> TrainedIvf(int seed)
     {
         var index = new IndexIVFFlat<IndexFlatL2>(new IndexFlatL2(Dimensions), 2, ownQuantizer: true);
-        await index.TrainAsync(64, Vectors.Random(seed, 64, Dimensions));
+        index.Train(64, Vectors.Random(seed, 64, Dimensions));
         return index;
     }
 

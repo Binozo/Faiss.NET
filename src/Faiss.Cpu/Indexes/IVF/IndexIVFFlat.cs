@@ -71,7 +71,7 @@ public sealed class IndexIVFFlat<T> : CpuFlatFloatIndex<IndexIVFFlat<T>>, IIVFIn
     public bool IsTrained => TrainableFloatIndexImpl.IsTrained(this);
 
     /// <inheritdoc />
-    public Task TrainAsync(long count, ReadOnlyMemory<float> vectors) => TrainableFloatIndexImpl.TrainAsync(this, count, vectors);
+    public void Train(long count, ReadOnlyMemory<float> vectors) => TrainableFloatIndexImpl.Train(this, count, vectors);
 
     /// <inheritdoc />
     public int Nlist => (int)Native.faiss_IndexIVFFlat_nlist(NativeHandle);
@@ -201,7 +201,7 @@ public class GpuIndexIVFFlat<T> : GpuFlatFloatIndex<GpuIndexIVFFlat<T>>, ITraina
     public bool IsTrained => TrainableFloatIndexImpl.IsTrained(this);
 
     /// <inheritdoc />
-    public Task TrainAsync(long count, ReadOnlyMemory<float> vectors) => TrainableFloatIndexImpl.TrainAsync(this, count, vectors);
+    public void Train(long count, ReadOnlyMemory<float> vectors) => TrainableFloatIndexImpl.Train(this, count, vectors);
 
     /// <inheritdoc />
     public void Add(long count, ReadOnlySpan<float> vectors, ReadOnlySpan<long> xids)

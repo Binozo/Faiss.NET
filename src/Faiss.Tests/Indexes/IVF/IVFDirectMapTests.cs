@@ -20,24 +20,24 @@ public class IVFDirectMapTests
     private static readonly long[] GappedIds = [0, 1, 2, 5];
     private static readonly float[] Source = Vectors.Random(seed: 904, count: GappedIds.Length, dimensions: Dimensions);
 
-    public sealed record IvfCase(string Name, Func<Task<FloatIndex>> Create, Action<FloatIndex, bool> SetDirectMap)
+    public sealed record IvfCase(string Name, Func<FloatIndex> Create, Action<FloatIndex, bool> SetDirectMap)
     {
         public override string ToString() => Name;
     }
 
     public static TheoryData<IvfCase> Cases { get; } =
     [
-        new IvfCase("IVFFlat", async () =>
+        new IvfCase("IVFFlat", () =>
             {
                 var index = new IndexIVFFlat<IndexFlatL2>(new IndexFlatL2(Dimensions), 2, ownQuantizer: true);
-                await index.TrainAsync(64, Vectors.Random(seed: 901, count: 64, dimensions: Dimensions));
+                index.Train(64, Vectors.Random(seed: 901, count: 64, dimensions: Dimensions));
                 return index;
             },
             (i, on) => ((IndexIVFFlat<IndexFlatL2>)i).DirectMap = on),
-        new IvfCase("IVFPQ", async () =>
+        new IvfCase("IVFPQ", () =>
             {
                 var index = new IndexIVFPQ(Dimensions, n: 2, m: 4);
-                await index.TrainAsync(512, Vectors.Random(seed: 902, count: 512, dimensions: Dimensions));
+                index.Train(512, Vectors.Random(seed: 902, count: 512, dimensions: Dimensions));
                 return index;
             },
             (i, on) => ((IndexIVFPQ)i).DirectMap = on),
@@ -45,9 +45,9 @@ public class IVFDirectMapTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public async Task SingleKeyReconstruct_NeedsAnExplicitDirectMap(IvfCase c)
+    public void SingleKeyReconstruct_NeedsAnExplicitDirectMap(IvfCase c)
     {
-        using var index = await Populated(c, ids: null);
+        using var index = Populated(c, ids: null);
         var reconstruct = Assert.IsAssignableFrom<IReconstructFloatIndex>(index);
 
         Assert.Throws<FaissNativeException>(() => reconstruct.Reconstruct(0));
@@ -58,9 +58,9 @@ public class IVFDirectMapTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public async Task Reconstruct_DoesNotEnableTheDirectMap_SoRemoveIdsKeepsWorking(IvfCase c)
+    public void Reconstruct_DoesNotEnableTheDirectMap_SoRemoveIdsKeepsWorking(IvfCase c)
     {
-        using var index = await Populated(c, ids: null);
+        using var index = Populated(c, ids: null);
         var reconstruct = Assert.IsAssignableFrom<IReconstructFloatIndex>(index);
 
         reconstruct.Reconstruct(0, 2);
@@ -72,9 +72,9 @@ public class IVFDirectMapTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public async Task BatchReconstruct_WorksWithNonSequentialIds(IvfCase c)
+    public void BatchReconstruct_WorksWithNonSequentialIds(IvfCase c)
     {
-        using var index = await Populated(c, GappedIds);
+        using var index = Populated(c, GappedIds);
         var reconstruct = Assert.IsAssignableFrom<IReconstructFloatIndex>(index);
 
         var batch = reconstruct.Reconstruct(0, 3);
@@ -92,9 +92,9 @@ public class IVFDirectMapTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public async Task FailedDirectMap_LeavesTheIndexAcceptingIds(IvfCase c)
+    public void FailedDirectMap_LeavesTheIndexAcceptingIds(IvfCase c)
     {
-        using var index = await Populated(c, GappedIds);
+        using var index = Populated(c, GappedIds);
 
         Assert.Throws<FaissNativeException>(() => c.SetDirectMap(index, true));
 
@@ -103,9 +103,9 @@ public class IVFDirectMapTests
     }
 
     [Fact]
-    public async Task Binary_SingleKeyReconstruct_NeedsAnExplicitDirectMap()
+    public void Binary_SingleKeyReconstruct_NeedsAnExplicitDirectMap()
     {
-        using var index = await PopulatedBinary(ids: null);
+        using var index = PopulatedBinary(ids: null);
 
         Assert.Throws<FaissNativeException>(() => index.Reconstruct(0));
 
@@ -114,9 +114,9 @@ public class IVFDirectMapTests
     }
 
     [Fact]
-    public async Task Binary_Reconstruct_DoesNotEnableTheDirectMap_SoRemoveIdsKeepsWorking()
+    public void Binary_Reconstruct_DoesNotEnableTheDirectMap_SoRemoveIdsKeepsWorking()
     {
-        using var index = await PopulatedBinary(ids: null);
+        using var index = PopulatedBinary(ids: null);
 
         index.Reconstruct(0, 2);
 
@@ -124,18 +124,18 @@ public class IVFDirectMapTests
     }
 
     [Fact]
-    public async Task Binary_BatchReconstruct_WorksWithNonSequentialIds()
+    public void Binary_BatchReconstruct_WorksWithNonSequentialIds()
     {
         var vectors = Vectors.RandomBinary(seed: 905, count: GappedIds.Length, bitDimensions: BinaryDimensions);
-        using var index = await PopulatedBinary(GappedIds, vectors);
+        using var index = PopulatedBinary(GappedIds, vectors);
 
         Assert.Equal(vectors.AsSpan(0, 3 * index.CodeSize).ToArray(), index.Reconstruct(0, 3));
     }
 
     [Fact]
-    public async Task Binary_FailedDirectMap_LeavesTheIndexAcceptingIds()
+    public void Binary_FailedDirectMap_LeavesTheIndexAcceptingIds()
     {
-        using var index = await PopulatedBinary(GappedIds);
+        using var index = PopulatedBinary(GappedIds);
 
         Assert.Throws<FaissNativeException>(() => index.MakeDirectMap(true));
 
@@ -144,9 +144,9 @@ public class IVFDirectMapTests
     }
 
     [Fact]
-    public async Task Binary_FailedDirectMapType_LeavesTheIndexAcceptingIds()
+    public void Binary_FailedDirectMapType_LeavesTheIndexAcceptingIds()
     {
-        using var index = await PopulatedBinary(GappedIds);
+        using var index = PopulatedBinary(GappedIds);
 
         Assert.Throws<FaissNativeException>(() => index.DirectMapType = DirectMapType.Array);
 
@@ -155,19 +155,19 @@ public class IVFDirectMapTests
     }
 
     [Fact]
-    public async Task Binary_HashtableDirectMap_ReconstructsNonSequentialIds()
+    public void Binary_HashtableDirectMap_ReconstructsNonSequentialIds()
     {
         var vectors = Vectors.RandomBinary(seed: 910, count: GappedIds.Length, bitDimensions: BinaryDimensions);
-        using var index = await PopulatedBinary(GappedIds, vectors);
+        using var index = PopulatedBinary(GappedIds, vectors);
 
         index.DirectMapType = DirectMapType.Hashtable;
 
         Assert.Equal(vectors.AsSpan(3 * index.CodeSize, index.CodeSize).ToArray(), index.Reconstruct(5));
     }
 
-    private static async Task<FloatIndex> Populated(IvfCase c, long[]? ids)
+    private static FloatIndex Populated(IvfCase c, long[]? ids)
     {
-        var index = await c.Create();
+        var index = c.Create();
         var vectors = Source;
         if (ids is null)
             Assert.IsAssignableFrom<IIDSequentialFloatIndex>(index).Add(GappedIds.Length, vectors);
@@ -177,10 +177,10 @@ public class IVFDirectMapTests
         return index;
     }
 
-    private static async Task<IndexBinaryIVF> PopulatedBinary(long[]? ids, byte[]? vectors = null)
+    private static IndexBinaryIVF PopulatedBinary(long[]? ids, byte[]? vectors = null)
     {
         var index = new IndexBinaryIVF(BinaryDimensions, nlist: 2, hnswM: null);
-        await index.TrainAsync(64, Vectors.RandomBinary(seed: 907, count: 64, bitDimensions: BinaryDimensions));
+        index.Train(64, Vectors.RandomBinary(seed: 907, count: 64, bitDimensions: BinaryDimensions));
         vectors ??= Vectors.RandomBinary(seed: 908, count: GappedIds.Length, bitDimensions: BinaryDimensions);
         if (ids is null)
             index.Add(GappedIds.Length, vectors);

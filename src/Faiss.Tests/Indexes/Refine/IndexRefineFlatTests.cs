@@ -51,12 +51,12 @@ public class IndexRefineFlatTests
     }
 
     [Fact]
-    public async Task RefinesApproximateCandidatesToExactDistances()
+    public void RefinesApproximateCandidatesToExactDistances()
     {
         const int count = 64;
 
         using var index = new IndexRefineFlat<IndexPQ>(new IndexPQ(Dimensions, m: 4));
-        await index.TrainAsync(512, Vectors.Random(seed: 405, count: 512, dimensions: Dimensions));
+        index.Train(512, Vectors.Random(seed: 405, count: 512, dimensions: Dimensions));
         index.KFactor = 8f;
 
         var vectors = Vectors.Random(seed: 406, count: count, dimensions: Dimensions);

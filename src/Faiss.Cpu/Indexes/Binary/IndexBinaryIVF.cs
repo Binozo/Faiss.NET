@@ -37,7 +37,7 @@ public sealed class IndexBinaryIVF : BinaryIndex, ITrainableBinaryIndex, IIDSequ
 
     public bool IsTrained => TrainableBinaryIndexImpl.IsTrained(this);
 
-    public Task TrainAsync(long count, ReadOnlyMemory<byte> vectors) => TrainableBinaryIndexImpl.TrainAsync(this, count, vectors);
+    public void Train(long count, ReadOnlyMemory<byte> vectors) => TrainableBinaryIndexImpl.Train(this, count, vectors);
 
     public void Add(long count, ReadOnlySpan<byte> vectors) => IDSequentialBinaryIndexImpl.Add(this, count, vectors);
     

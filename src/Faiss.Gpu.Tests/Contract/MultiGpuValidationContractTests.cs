@@ -186,7 +186,7 @@ public class MultiGpuValidationContractTests
     public async Task IvfPq_UnsupportedCodes_ThrowCloningUnsupportedOnEveryPathAndKeepSource(int dimensions, int m, int bits)
     {
         using var cpu = new IndexIVFPQ(dimensions, n: 4, m: m, subQuantizer: bits) { Nprobe = 4 };
-        await cpu.TrainAsync(1024, Vectors.Random(seed: 98, count: 1024, dimensions: dimensions));
+        cpu.Train(1024, Vectors.Random(seed: 98, count: 1024, dimensions: dimensions));
         cpu.Add(8, Vectors.Random(seed: 1, count: 8, dimensions: dimensions));
         using var providers = new ProviderSet(2);
 
@@ -202,7 +202,7 @@ public class MultiGpuValidationContractTests
     {
         const int dimensions = 64;
         using var cpu = new IndexIVFPQ(dimensions, n: 4, m: 64) { Nprobe = 4 };
-        await cpu.TrainAsync(1024, Vectors.Random(seed: 98, count: 1024, dimensions: dimensions));
+        cpu.Train(1024, Vectors.Random(seed: 98, count: 1024, dimensions: dimensions));
         cpu.Add(8, Vectors.Random(seed: 1, count: 8, dimensions: dimensions));
         using var providers = new ProviderSet(2);
         using var float16 = new GpuMultipleClonerOptions { UseFloat16 = true };
@@ -264,7 +264,7 @@ public class MultiGpuValidationContractTests
     private static IndexIVFFlat<IndexFlatL2> Ivf(long[]? ids = null)
     {
         var index = new IndexIVFFlat<IndexFlatL2>(new IndexFlatL2(8), nlist: 4, ownQuantizer: true) { Nprobe = 4 };
-        index.TrainAsync(256, Vectors.Random(seed: 98, count: 256, dimensions: 8)).GetAwaiter().GetResult();
+        index.Train(256, Vectors.Random(seed: 98, count: 256, dimensions: 8));
         ids ??= Enumerable.Range(0, Stored).Select(i => (long)i).ToArray();
         index.Add(ids.Length, Vectors.Random(seed: 1, count: ids.Length, dimensions: 8), ids);
         return index;

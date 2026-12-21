@@ -49,7 +49,7 @@ public sealed class IndexIVFScalarQuantizer<T> : CpuFlatFloatIndex<IndexIVFScala
     public bool IsTrained => TrainableFloatIndexImpl.IsTrained(this);
 
     /// <inheritdoc />
-    public Task TrainAsync(long count, ReadOnlyMemory<float> vectors) => TrainableFloatIndexImpl.TrainAsync(this, count, vectors);
+    public void Train(long count, ReadOnlyMemory<float> vectors) => TrainableFloatIndexImpl.Train(this, count, vectors);
 
     /// <inheritdoc />
     public int Nlist => (int)Native.faiss_IndexIVFScalarQuantizer_nlist(NativeHandle);
@@ -179,7 +179,7 @@ public class GpuIndexIVFScalarQuantizer<T> : FloatIndex, ITrainableFloatIndex, I
     public bool IsTrained => TrainableFloatIndexImpl.IsTrained(this);
 
     /// <inheritdoc />
-    public Task TrainAsync(long count, ReadOnlyMemory<float> vectors) => TrainableFloatIndexImpl.TrainAsync(this, count, vectors);
+    public void Train(long count, ReadOnlyMemory<float> vectors) => TrainableFloatIndexImpl.Train(this, count, vectors);
 
     /// <inheritdoc />
     public void Add(long count, ReadOnlySpan<float> vectors, ReadOnlySpan<long> xids)

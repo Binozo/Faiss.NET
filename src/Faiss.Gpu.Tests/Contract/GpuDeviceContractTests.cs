@@ -46,7 +46,7 @@ public class GpuDeviceContractTests
         using var provider = new GpuResourcesProvider();
         using var gpu = c.ToGpu(provider, cpu, device);
 
-        await ((ITrainableFloatIndex)gpu).TrainAsync(c.TrainCount, c.TrainingVectors());
+        ((ITrainableFloatIndex)gpu).Train(c.TrainCount, c.TrainingVectors());
         ((IIDSequentialFloatIndex)gpu).Add(Stored, Vectors.Random(seed: 1, count: Stored, dimensions: c.Dimensions));
 
         Assert.Equal(Enumerable.Range(0, Stored).Select(i => (long)i), SearchAssert.StoredLabels(gpu, Stored));

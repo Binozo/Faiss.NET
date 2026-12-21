@@ -4,27 +4,12 @@ using Faiss.Cpu.Transforms;
 namespace Faiss.Cpu.Extensions;
 
 /// <summary>
-/// Provides asynchronous extension methods for training FAISS vector transformations.
+/// Provides extension methods for training FAISS vector transformations.
 /// </summary>
 public static class VectorTransformExtensions
 {
     /// <summary>
-    /// Asynchronously trains the vector transform using a contiguous memory block of vectors.
-    /// </summary>
-    /// <param name="vectorTransform">The vector transform instance to train.</param>
-    /// <param name="n">The total number of vectors contained within the memory block.</param>
-    /// <param name="vectors">A flat, contiguous memory block containing the vector data.</param>
-    /// <returns>A task that represents the asynchronous training operation.</returns>
-    public static Task TrainAsync(this VectorTransform vectorTransform, long n, ReadOnlyMemory<float> vectors)
-    {
-        return Task.Run(() =>
-        {
-            vectorTransform.Train(n, vectors.Span);
-        });
-    }
-    
-    /// <summary>
-    /// Asynchronously trains the vector transform using a list of individual vectors.
+    /// Trains the vector transform using a list of individual vectors.
     /// </summary>
     /// <remarks>
     /// This method efficiently flattens the provided list of vectors into a single, contiguous buffer 
@@ -32,9 +17,8 @@ public static class VectorTransformExtensions
     /// </remarks>
     /// <param name="vectorTransform">The vector transform instance to train.</param>
     /// <param name="vectors">A list of individual vectors, where each vector is represented as a memory block of floats.</param>
-    /// <returns>A task that represents the asynchronous training operation.</returns>
     /// <exception cref="ArgumentException">Thrown when the length of any vector in the list does not match the expected input dimension (<see cref="VectorTransform.DIn"/>) of the transform.</exception>
-    public static async Task TrainAsync(this VectorTransform vectorTransform, IList<ReadOnlyMemory<float>> vectors)
+    public static void Train(this VectorTransform vectorTransform, IList<ReadOnlyMemory<float>> vectors)
     {
         if (vectors.Count == 0) return;
 
@@ -60,7 +44,7 @@ public static class VectorTransformExtensions
                 source.CopyTo(destination.Slice(i * dimension, dimension));
             }
 
-            await vectorTransform.TrainAsync(vectors.Count, new ReadOnlyMemory<float>(buffer, 0, totalFloats));
+            vectorTransform.Train(vectors.Count, destination);
         }
         finally
         {

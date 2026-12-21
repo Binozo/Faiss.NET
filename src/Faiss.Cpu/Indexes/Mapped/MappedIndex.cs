@@ -30,7 +30,7 @@ public abstract class MappedIndex<T, TIndex> : FloatIndex, IRangeSearchFloatInde
 
     public bool IsTrained => TrainableFloatIndexImpl.IsTrained(this);
 
-    public Task TrainAsync(long count, ReadOnlyMemory<float> vectors) => TrainableFloatIndexImpl.TrainAsync(this, count, vectors);
+    public void Train(long count, ReadOnlyMemory<float> vectors) => TrainableFloatIndexImpl.Train(this, count, vectors);
 
     public T Clone() => ClonableFloatIndexImpl<T>.Clone(this);
 }

@@ -44,14 +44,14 @@ public class BinaryIndexFactoryTests
     }
 
     [Fact]
-    public async Task Create_BIVF_RequiresTrainingBeforeAdd()
+    public void Create_BIVF_RequiresTrainingBeforeAdd()
     {
         using var index = BinaryIndexFactory.Create<GenericBinaryIndex>("BIVF4", Bits);
 
         Assert.False(index.IsTrained);
 
         var train = Vectors.RandomBinary(seed: 211, count: 128, bitDimensions: Bits);
-        await index.TrainAsync(128, train);
+        index.Train(128, train);
 
         Assert.True(index.IsTrained);
 

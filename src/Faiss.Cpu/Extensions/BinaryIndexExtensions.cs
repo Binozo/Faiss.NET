@@ -108,7 +108,7 @@ public static class BinaryIndexExtensions
     /// </summary>
     /// <param name="index">The index to train.</param>
     /// <param name="vectors">The sample vectors to learn from, each of CodeSize bytes.</param>
-    public static async Task TrainAsync(this ITrainableBinaryIndex index, IList<ReadOnlyMemory<byte>> vectors)
+    public static void Train(this ITrainableBinaryIndex index, IList<ReadOnlyMemory<byte>> vectors)
     {
         if (vectors.Count == 0) return;
 
@@ -131,7 +131,7 @@ public static class BinaryIndexExtensions
                 source.CopyTo(destination.Slice(i * codeSize, codeSize));
             }
 
-            await index.TrainAsync(vectors.Count, new ReadOnlyMemory<byte>(buffer, 0, totalBytes));
+            index.Train(vectors.Count, new ReadOnlyMemory<byte>(buffer, 0, totalBytes));
         }
         finally
         {

@@ -29,7 +29,7 @@ public sealed record IndexCase(string Name, int Dimensions, MetricType Metric, F
         if (Has(IndexCapabilities.Train))
         {
             var train = Vectors.Random(seed: 98, count: TrainCount, dimensions: Dimensions);
-            ((ITrainableFloatIndex)index).TrainAsync(TrainCount, train).GetAwaiter().GetResult();
+            ((ITrainableFloatIndex)index).Train(TrainCount, train);
         }
 
         return index;

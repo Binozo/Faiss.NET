@@ -28,13 +28,13 @@ public class IndexFactoryTests
     }
 
     [Fact]
-    public async Task Create_IvfFlat_TrainAddAndSelfQuery()
+    public void Create_IvfFlat_TrainAddAndSelfQuery()
     {
         using var index = IndexFactory.Create<GenericFloatIndex>("IVF1,Flat", 4, MetricType.L2);
         Assert.False(index.IsTrained);
 
         var train = Vectors.Random(seed: 1, count: 40, dimensions: 4);
-        await index.TrainAsync(40, train);
+        index.Train(40, train);
         Assert.True(index.IsTrained);
 
         var added = Vectors.Random(seed: 2, count: 4, dimensions: 4);

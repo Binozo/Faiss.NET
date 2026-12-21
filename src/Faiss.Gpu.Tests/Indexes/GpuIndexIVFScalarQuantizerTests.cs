@@ -99,7 +99,7 @@ public class GpuIndexIVFScalarQuantizerTests
         using var cpu = new IndexIVFScalarQuantizer<IndexFlatL2>(new IndexFlatL2(8), 8, nlist: 4, QuantizerType.QT_8bit);
         using var provider = new GpuResourcesProvider();
         using var gpu = GpuIndexProvider.TransferToGpu(provider, cpu, 0);
-        await gpu.TrainAsync(256, Vectors.Random(seed: 98, count: 256, dimensions: 8));
+        gpu.Train(256, Vectors.Random(seed: 98, count: 256, dimensions: 8));
         gpu.Add(16, Vectors.Random(seed: 1, count: 16, dimensions: 8));
 
         Assert.Throws<ArgumentOutOfRangeException>(() => SearchAssert.Search(gpu, new float[8], 513));
@@ -119,7 +119,7 @@ public class GpuIndexIVFScalarQuantizerTests
     private static async Task<IndexIVFScalarQuantizer<IndexFlatL2>> Populated(QuantizerType qt, int dimensions, int count)
     {
         var cpu = new IndexIVFScalarQuantizer<IndexFlatL2>(new IndexFlatL2(dimensions), dimensions, nlist: 4, qt) { Nprobe = 4 };
-        await cpu.TrainAsync(256, Data(seed: 98, count: 256, dimensions: dimensions));
+        cpu.Train(256, Data(seed: 98, count: 256, dimensions: dimensions));
         cpu.Add(count, Data(seed: 1, count: count, dimensions: dimensions));
         return cpu;
     }

@@ -142,7 +142,7 @@ public class BinaryIndexExtensionsTests
     }
 
     [Fact]
-    public async Task TrainAsync_MemoryList_TrainsTheIndex()
+    public void Train_MemoryList_TrainsTheIndex()
     {
         using var index = new IndexBinaryIVF(Bits, nlist: 2, hnswM: null);
         Assert.False(index.IsTrained);
@@ -154,19 +154,19 @@ public class BinaryIndexExtensionsTests
             chunks.Add(new ReadOnlyMemory<byte>(train, i * CodeSize, CodeSize));
         }
 
-        await index.TrainAsync(chunks);
+        index.Train(chunks);
 
         Assert.True(index.IsTrained);
     }
 
     [Fact]
-    public async Task TrainAsync_WrongChunkSize_Throws()
+    public void Train_WrongChunkSize_Throws()
     {
         using var index = new IndexBinaryIVF(Bits, nlist: 2, hnswM: null);
 
         var chunks = new List<ReadOnlyMemory<byte>> { new byte[CodeSize + 1] };
 
-        await Assert.ThrowsAsync<ArgumentException>(() => index.TrainAsync(chunks));
+        Assert.Throws<ArgumentException>(() => index.Train(chunks));
         Assert.False(index.IsTrained);
     }
 

@@ -35,7 +35,7 @@ public sealed class IndexScalarQuantizer : CpuFlatFloatIndex<IndexScalarQuantize
     public bool IsTrained => TrainableFloatIndexImpl.IsTrained(this);
 
     /// <inheritdoc />
-    public Task TrainAsync(long count, ReadOnlyMemory<float> vectors) => TrainableFloatIndexImpl.TrainAsync(this, count, vectors);
+    public void Train(long count, ReadOnlyMemory<float> vectors) => TrainableFloatIndexImpl.Train(this, count, vectors);
 
     /// <inheritdoc />
     public override void Add(long count, ReadOnlySpan<float> vectors)

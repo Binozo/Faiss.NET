@@ -41,11 +41,11 @@ public class SerializableTypeCoverageTests
     }
 
     [Fact]
-    public async Task IvfScalarQuantizer_StreamRoundtrip_PreservesTrainingAndResults()
+    public void IvfScalarQuantizer_StreamRoundtrip_PreservesTrainingAndResults()
     {
         using var quantizer = new IndexFlatL2(Dimensions);
         using var original = new IndexIVFScalarQuantizer<IndexFlatL2>(quantizer, Dimensions, nlist: 4, QuantizerType.QT_8bit);
-        await original.TrainAsync(256, Vectors.Random(seed: 91, count: 256, dimensions: Dimensions));
+        original.Train(256, Vectors.Random(seed: 91, count: 256, dimensions: Dimensions));
 
         var vectors = Vectors.Random(seed: 92, count: Count, dimensions: Dimensions);
         original.Add(Count, vectors);

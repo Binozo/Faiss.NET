@@ -180,7 +180,7 @@ public class IndexReplicasTests
     }
 
     [Fact]
-    public async Task Replicas_SecondTrainedReplica_IsAccepted()
+    public void Replicas_SecondTrainedReplica_IsAccepted()
     {
         const int dimensions = 4;
 
@@ -190,8 +190,8 @@ public class IndexReplicasTests
         var b = new IndexIVFFlat<IndexFlatL2>(quantizerB, 2);
 
         var train = Vectors.Random(seed: 408, count: 80, dimensions: dimensions);
-        await a.TrainAsync(80, train);
-        await b.TrainAsync(80, train);
+        a.Train(80, train);
+        b.Train(80, train);
 
         using var replicas = new IndexReplicas<IndexIVFFlat<IndexFlatL2>>(dimensions);
         replicas.AddReplica(a);
@@ -201,7 +201,7 @@ public class IndexReplicasTests
     }
 
     [Fact]
-    public async Task Replicas_TrainedStateMismatch_IsRejectedInBothDirections()
+    public void Replicas_TrainedStateMismatch_IsRejectedInBothDirections()
     {
         const int dimensions = 4;
         var train = Vectors.Random(seed: 409, count: 80, dimensions: dimensions);
@@ -216,7 +216,7 @@ public class IndexReplicasTests
         using (var untrained = new IndexIVFFlat<IndexFlatL2>(q1, 2))
         using (var trained = new IndexIVFFlat<IndexFlatL2>(q2, 2))
         {
-            await trained.TrainAsync(80, train);
+            trained.Train(80, train);
             squad.AddReplica(untrained);
             Assert.Throws<ArgumentException>(() => squad.AddReplica(trained));
         }
@@ -226,7 +226,7 @@ public class IndexReplicasTests
         using (var trained = new IndexIVFFlat<IndexFlatL2>(q3, 2))
         using (var untrained = new IndexIVFFlat<IndexFlatL2>(q4, 2))
         {
-            await trained.TrainAsync(80, train);
+            trained.Train(80, train);
             squad.AddReplica(trained);
             Assert.Throws<FaissUntrainedException>(() => squad.AddReplica(untrained));
         }
@@ -300,27 +300,27 @@ public class IndexReplicasTests
 
     /// <summary>faiss clears the squad's own trained flag on reset although every replica stays trained.</summary>
     [Fact]
-    public async Task Reset_KeepsReplicasTrainedAndAcceptsTrainedReplicas()
+    public void Reset_KeepsReplicasTrainedAndAcceptsTrainedReplicas()
     {
         const int dimensions = 4;
         using var replicas = new IndexReplicas<IndexIVFFlat<IndexFlatL2>>(dimensions);
-        replicas.AddReplica(await TrainedIvf(dimensions, seed: 910));
+        replicas.AddReplica(TrainedIvf(dimensions, seed: 910));
         replicas.Add(4, Vectors.Random(seed: 911, count: 4, dimensions: dimensions));
 
         replicas.Reset();
 
         Assert.Equal(0, replicas.TotalCount);
         Assert.True(replicas.IsTrained);
-        replicas.AddReplica(await TrainedIvf(dimensions, seed: 912));
+        replicas.AddReplica(TrainedIvf(dimensions, seed: 912));
         Assert.Equal(2, replicas.Count);
     }
 
     [Fact]
-    public async Task Reset_StillRejectsUntrainedReplicas()
+    public void Reset_StillRejectsUntrainedReplicas()
     {
         const int dimensions = 4;
         using var replicas = new IndexReplicas<IndexIVFFlat<IndexFlatL2>>(dimensions, ownIndices: false);
-        using var trained = await TrainedIvf(dimensions, seed: 913);
+        using var trained = TrainedIvf(dimensions, seed: 913);
         using var untrained = new IndexIVFFlat<IndexFlatL2>(new IndexFlatL2(dimensions), 2, ownQuantizer: true);
         replicas.AddReplica(trained);
 
@@ -339,7 +339,7 @@ public class IndexReplicasTests
     }
 
     [Fact]
-    public async Task IsTrained_FollowsTheReplicas()
+    public void IsTrained_FollowsTheReplicas()
     {
         const int dimensions = 4;
         using var replicas = new IndexReplicas<IndexIVFFlat<IndexFlatL2>>(dimensions);
@@ -347,7 +347,7 @@ public class IndexReplicasTests
 
         Assert.False(replicas.IsTrained);
 
-        await replicas.TrainAsync(64, Vectors.Random(seed: 914, count: 64, dimensions: dimensions));
+        replicas.Train(64, Vectors.Random(seed: 914, count: 64, dimensions: dimensions));
 
         Assert.True(replicas.IsTrained);
         Assert.True(replicas[0].IsTrained);
@@ -468,10 +468,10 @@ public class IndexReplicasTests
         FloatAssert.Equal(vectors.AsSpan(2 * dimensions, dimensions), replicas.Reconstruct(1));
     }
 
-    private static async Task<IndexIVFFlat<IndexFlatL2>> TrainedIvf(int dimensions, int seed)
+    private static IndexIVFFlat<IndexFlatL2> TrainedIvf(int dimensions, int seed)
     {
         var index = new IndexIVFFlat<IndexFlatL2>(new IndexFlatL2(dimensions), 2, ownQuantizer: true);
-        await index.TrainAsync(64, Vectors.Random(seed, 64, dimensions));
+        index.Train(64, Vectors.Random(seed, 64, dimensions));
         return index;
     }
 }

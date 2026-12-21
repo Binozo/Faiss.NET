@@ -26,13 +26,13 @@ public class IndexIVFScalarQuantizerTests
     }
 
     [Fact]
-    public async Task ExhaustiveSearch_FindsEveryStoredVector()
+    public void ExhaustiveSearch_FindsEveryStoredVector()
     {
         const int count = 32;
 
         using var quantizer = new IndexFlatL2(Dimensions);
         using var index = new IndexIVFScalarQuantizer<IndexFlatL2>(quantizer, Dimensions, nlist: 4, QuantizerType.QT_8bit);
-        await index.TrainAsync(256, Vectors.Random(seed: 402, count: 256, dimensions: Dimensions));
+        index.Train(256, Vectors.Random(seed: 402, count: 256, dimensions: Dimensions));
 
         var vectors = Vectors.Random(seed: 403, count: count, dimensions: Dimensions);
         index.Add(count, vectors);
@@ -49,11 +49,11 @@ public class IndexIVFScalarQuantizerTests
     }
 
     [Fact]
-    public async Task NotOwned_CallerDisposesQuantizerEarly_IndexKeepsWorking()
+    public void NotOwned_CallerDisposesQuantizerEarly_IndexKeepsWorking()
     {
         var quantizer = new IndexFlatL2(Dimensions);
         using var index = new IndexIVFScalarQuantizer<IndexFlatL2>(quantizer, Dimensions, nlist: 4, QuantizerType.QT_8bit, ownQuantizer: false);
-        await index.TrainAsync(256, Vectors.Random(seed: 404, count: 256, dimensions: Dimensions));
+        index.Train(256, Vectors.Random(seed: 404, count: 256, dimensions: Dimensions));
         index.Nprobe = index.Nlist;
 
         var vectors = Vectors.Random(seed: 405, count: 8, dimensions: Dimensions);

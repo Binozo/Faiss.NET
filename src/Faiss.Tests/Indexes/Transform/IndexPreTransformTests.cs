@@ -85,27 +85,27 @@ public class IndexPreTransformTests
     }
 
     [Fact]
-    public async Task Train_TrainsTheChainBeforeTheSubIndex()
+    public void Train_TrainsTheChainBeforeTheSubIndex()
     {
         using var inner = new IndexFlatL2(Dimensions);
         using var index = new IndexPreTransform<IndexFlatL2>(inner, new CenteringTransform(Dimensions));
 
         Assert.False(index.IsTrained);
 
-        await index.TrainAsync(Count, Vectors.Random(seed: 252, count: Count, dimensions: Dimensions));
+        index.Train(Count, Vectors.Random(seed: 252, count: Count, dimensions: Dimensions));
 
         Assert.True(index.IsTrained);
         Assert.True(index.TransformChain[0].IsTrained);
     }
 
     [Fact]
-    public async Task Reconstruct_AppliesTheReverseTransform()
+    public void Reconstruct_AppliesTheReverseTransform()
     {
         using var inner = new IndexFlatL2(Dimensions);
         using var index = new IndexPreTransform<IndexFlatL2>(inner, new CenteringTransform(Dimensions));
 
         var vectors = Vectors.Random(seed: 253, count: Count, dimensions: Dimensions);
-        await index.TrainAsync(Count, vectors);
+        index.Train(Count, vectors);
         index.Add(Count, vectors);
 
         FloatAssert.Equal(vectors.AsSpan(0, Dimensions), index.Reconstruct(0), relTol: 1e-4f, absTol: 1e-5f);

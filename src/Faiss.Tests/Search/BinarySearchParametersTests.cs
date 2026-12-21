@@ -82,10 +82,10 @@ public class BinarySearchParametersTests
     }
 
     [Fact]
-    public async Task BinaryIvf_ParametersOverrideIndexNprobe()
+    public void BinaryIvf_ParametersOverrideIndexNprobe()
     {
         using var index = new IndexBinaryIVF(Bits, nlist: 4, hnswM: null);
-        await index.TrainAsync(256, Vectors.RandomBinary(seed: 180, count: 256, bitDimensions: Bits));
+        index.Train(256, Vectors.RandomBinary(seed: 180, count: 256, bitDimensions: Bits));
 
         var vectors = Vectors.RandomBinary(seed: 181, count: Count, bitDimensions: Bits);
         index.Add(Count, vectors);

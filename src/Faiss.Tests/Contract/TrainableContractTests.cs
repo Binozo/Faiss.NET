@@ -23,7 +23,7 @@ public class TrainableContractTests
 
     [Theory]
     [MemberData(nameof(IndexCatalog.TrainableFloat), MemberType = typeof(IndexCatalog))]
-    public async Task Train_ThenAdd_SelfQueryRank1(IndexCase c)
+    public void Train_ThenAdd_SelfQueryRank1(IndexCase c)
     {
         Assert.True(c.TrainCount > 0);
 
@@ -31,7 +31,7 @@ public class TrainableContractTests
         var trainable = Assert.IsAssignableFrom<ITrainableFloatIndex>(index);
 
         var train = Vectors.Random(seed: 1, count: c.TrainCount, dimensions: c.Dimensions);
-        await trainable.TrainAsync(c.TrainCount, train);
+        trainable.Train(c.TrainCount, train);
         Assert.True(trainable.IsTrained);
         Assert.Equal(0, index.TotalCount);
 
@@ -51,20 +51,15 @@ public class TrainableContractTests
 
     [Theory]
     [MemberData(nameof(IndexCatalog.TrainableFloat), MemberType = typeof(IndexCatalog))]
-    public void TrainAsync_InvalidArguments_ThrowSynchronously(IndexCase c)
+    public void Train_InvalidArguments_ThrowSynchronously(IndexCase c)
     {
         using var index = c.CreateUntrainedIndex();
         var trainable = Assert.IsAssignableFrom<ITrainableFloatIndex>(index);
         var vectors = Vectors.Random(seed: 1, count: 2, dimensions: c.Dimensions);
 
-        // Throw is sync as the guards are checking before a Task is returned thus Ignore() is never reached
-        Assert.Throws<ArgumentOutOfRangeException>(() => Ignore(trainable.TrainAsync(-1, vectors)));
-        Assert.Throws<ArgumentException>(() => Ignore(trainable.TrainAsync(4, vectors)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => trainable.Train(-1, vectors));
+        Assert.Throws<ArgumentException>(() => trainable.Train(4, vectors));
         Assert.False(trainable.IsTrained);
-    }
-
-    private static void Ignore(Task task)
-    {
     }
 
     private static IIDSequentialFloatIndex Sequential(FloatIndex index) => Assert.IsAssignableFrom<IIDSequentialFloatIndex>(index);

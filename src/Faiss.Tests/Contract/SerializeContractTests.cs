@@ -152,14 +152,14 @@ public class SerializeContractTests
     }
 
     [Fact]
-    public async Task StreamRoundtrip_TrainedIndex_PreservesTrainingAndResults()
+    public void StreamRoundtrip_TrainedIndex_PreservesTrainingAndResults()
     {
         const int dimensions = 8;
         const int count = 32;
 
         using var quantizer = new IndexFlatL2(dimensions);
         using var original = new IndexIVFFlat<IndexFlatL2>(quantizer, 4);
-        await original.TrainAsync(256, Vectors.Random(seed: 80, count: 256, dimensions: dimensions));
+        original.Train(256, Vectors.Random(seed: 80, count: 256, dimensions: dimensions));
 
         var vectors = Vectors.Random(seed: 81, count: count, dimensions: dimensions);
         original.Add(count, vectors);

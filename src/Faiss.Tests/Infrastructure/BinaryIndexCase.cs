@@ -30,7 +30,7 @@ public sealed record BinaryIndexCase(string Name, int Dimensions, MetricType Met
         if (Has(IndexCapabilities.Train))
         {
             var train = Vectors.RandomBinary(seed: 99, count: TrainCount, bitDimensions: Dimensions);
-            ((ITrainableBinaryIndex)index).TrainAsync(TrainCount, train).GetAwaiter().GetResult();
+            ((ITrainableBinaryIndex)index).Train(TrainCount, train);
         }
 
         return index;

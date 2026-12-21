@@ -11,13 +11,13 @@ public class IndexScalarQuantizerTests
     private const int Count = 8;
 
     [Fact]
-    public async Task TrainAddSearch_ApproximatesInput()
+    public void TrainAddSearch_ApproximatesInput()
     {
         using var index = new IndexScalarQuantizer(Dimensions, QuantizerType.QT_8bit);
         Assert.False(index.IsTrained);
 
         var train = Vectors.Random(seed: 51, count: 128, dimensions: Dimensions);
-        await index.TrainAsync(128, train);
+        index.Train(128, train);
         Assert.True(index.IsTrained);
 
         var vectors = Vectors.Random(seed: 52, count: Count, dimensions: Dimensions);
@@ -54,14 +54,14 @@ public class IndexScalarQuantizerTests
     }
 
     [Fact]
-    public async Task ScalarQuantizer_TrainedValues_AppearOnlyAfterTraining()
+    public void ScalarQuantizer_TrainedValues_AppearOnlyAfterTraining()
     {
         using var index = new IndexScalarQuantizer(Dimensions, QuantizerType.QT_8bit);
         var sq = index.ScalarQuantizer;
 
         Assert.Equal(0u, sq.TrainedSize);
 
-        await index.TrainAsync(256, Vectors.Random(seed: 401, count: 256, dimensions: Dimensions));
+        index.Train(256, Vectors.Random(seed: 401, count: 256, dimensions: Dimensions));
 
         var size = (int)sq.TrainedSize;
         Assert.True(size > 0, "Training must populate the per-dimension ranges.");

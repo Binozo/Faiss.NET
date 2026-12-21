@@ -37,13 +37,13 @@ public class SearchParametersIvfTests
     }
 
     [Fact]
-    public async Task Nprobe_OverridesIndexNprobe()
+    public void Nprobe_OverridesIndexNprobe()
     {
         const int k = 4;
 
         using var quantizer = new IndexFlatL2(Dimensions);
         using var index = new IndexIVFFlat<IndexFlatL2>(quantizer, nlist: Nlist);
-        var vectors = await PopulateAsync(index);
+        var vectors = Populate(index);
 
         index.Nprobe = 1;
 
@@ -58,13 +58,13 @@ public class SearchParametersIvfTests
     }
 
     [Fact]
-    public async Task Selector_RestrictsResultsToMembers()
+    public void Selector_RestrictsResultsToMembers()
     {
         const int k = 3;
 
         using var quantizer = new IndexFlatL2(Dimensions);
         using var index = new IndexIVFFlat<IndexFlatL2>(quantizer, nlist: Nlist);
-        var vectors = await PopulateAsync(index);
+        var vectors = Populate(index);
 
         long[] allowed = [2, 11, 37, 58];
         using var selector = IDSelector.Batch(allowed);
@@ -78,13 +78,13 @@ public class SearchParametersIvfTests
     }
 
     [Fact]
-    public async Task MaxCodes_LimitsScannedCodes()
+    public void MaxCodes_LimitsScannedCodes()
     {
         const int k = 8;
 
         using var quantizer = new IndexFlatL2(Dimensions);
         using var index = new IndexIVFFlat<IndexFlatL2>(quantizer, nlist: Nlist);
-        var vectors = await PopulateAsync(index);
+        var vectors = Populate(index);
 
         using var unlimited = new SearchParametersIVF(nprobe: Nlist);
         using var capped = new SearchParametersIVF(nprobe: Nlist, maxCodes: 1);
@@ -113,10 +113,10 @@ public class SearchParametersIvfTests
 
     private static int Found(long[] labels) => labels.Count(l => l >= 0);
 
-    private static async Task<float[]> PopulateAsync(IndexIVFFlat<IndexFlatL2> index)
+    private static float[] Populate(IndexIVFFlat<IndexFlatL2> index)
     {
         var train = Vectors.Random(seed: 31, count: Count * 4, dimensions: Dimensions);
-        await index.TrainAsync(Count * 4, train);
+        index.Train(Count * 4, train);
 
         var vectors = Vectors.Random(seed: 32, count: Count, dimensions: Dimensions);
         index.Add(Count, vectors);

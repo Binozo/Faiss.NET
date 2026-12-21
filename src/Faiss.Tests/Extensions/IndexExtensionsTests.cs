@@ -408,7 +408,7 @@ public class IndexExtensionsTests
     }
 
     [Fact]
-    public async Task TrainAsync_MemoryList_TrainsTheIndex()
+    public void Train_MemoryList_TrainsTheIndex()
     {
         using var quantizer = new IndexFlatL2(Dimensions);
         using var index = new IndexIVFFlat<IndexFlatL2>(quantizer, 2);
@@ -421,20 +421,20 @@ public class IndexExtensionsTests
             chunks.Add(new ReadOnlyMemory<float>(train, i * Dimensions, Dimensions));
         }
 
-        await index.TrainAsync(chunks);
+        index.Train(chunks);
 
         Assert.True(index.IsTrained);
     }
 
     [Fact]
-    public async Task TrainAsync_WrongChunkLength_Throws()
+    public void Train_WrongChunkLength_Throws()
     {
         using var quantizer = new IndexFlatL2(Dimensions);
         using var index = new IndexIVFFlat<IndexFlatL2>(quantizer, 2);
 
         var chunks = new List<ReadOnlyMemory<float>> { new float[Dimensions + 1] };
 
-        await Assert.ThrowsAsync<ArgumentException>(() => index.TrainAsync(chunks));
+        Assert.Throws<ArgumentException>(() => index.Train(chunks));
         Assert.False(index.IsTrained);
     }
 

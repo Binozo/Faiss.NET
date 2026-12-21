@@ -28,10 +28,10 @@ public class IVFCodecTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public async Task Decode_ListNumberBeyondNlist_ThrowsInsteadOfAborting(CodecCase c)
+    public void Decode_ListNumberBeyondNlist_ThrowsInsteadOfAborting(CodecCase c)
     {
         using var disposable = (IDisposable)c.Create(c.Nlist);
-        var (index, codes, codeSize) = await EncodeTwo((ICodeFloatIndex)disposable);
+        var (index, codes, codeSize) = EncodeTwo((ICodeFloatIndex)disposable);
 
         WriteListNumber(codes.AsSpan(codeSize), c.Nlist, c.Nlist);
 
@@ -40,10 +40,10 @@ public class IVFCodecTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public async Task Decode_LastValidListNumber_Decodes(CodecCase c)
+    public void Decode_LastValidListNumber_Decodes(CodecCase c)
     {
         using var disposable = (IDisposable)c.Create(c.Nlist);
-        var (index, codes, codeSize) = await EncodeTwo((ICodeFloatIndex)disposable);
+        var (index, codes, codeSize) = EncodeTwo((ICodeFloatIndex)disposable);
 
         WriteListNumber(codes.AsSpan(codeSize), c.Nlist - 1, c.Nlist);
 
@@ -52,9 +52,9 @@ public class IVFCodecTests
         Assert.All(decoded, v => Assert.True(float.IsFinite(v)));
     }
 
-    private static async Task<(ICodeFloatIndex Index, byte[] Codes, int CodeSize)> EncodeTwo(ICodeFloatIndex index)
+    private static (ICodeFloatIndex Index, byte[] Codes, int CodeSize) EncodeTwo(ICodeFloatIndex index)
     {
-        await ((ITrainableFloatIndex)index).TrainAsync(512, Vectors.Random(seed: 870, count: 512, dimensions: Dimensions));
+        ((ITrainableFloatIndex)index).Train(512, Vectors.Random(seed: 870, count: 512, dimensions: Dimensions));
         var codeSize = (int)index.GetStandaloneCodeSize();
         var codes = new byte[2 * codeSize];
         index.Encode(2, Vectors.Random(seed: 871, count: 2, dimensions: Dimensions), codes);

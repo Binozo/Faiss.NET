@@ -58,7 +58,7 @@ public sealed record GpuIndexCase(string Name, int Dimensions, MetricType Metric
         var index = CreateUntrainedCpuIndex();
 
         if (Has(GpuCapabilities.Train))
-            ((ITrainableFloatIndex)index).TrainAsync(TrainCount, TrainingVectors()).GetAwaiter().GetResult();
+            ((ITrainableFloatIndex)index).Train(TrainCount, TrainingVectors());
 
         return index;
     }

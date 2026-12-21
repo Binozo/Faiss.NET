@@ -41,11 +41,11 @@ public class IndexIVFFlatTests
     }
 
     [Fact]
-    public async Task NotOwned_CallerDisposesQuantizerEarly_IndexKeepsWorking()
+    public void NotOwned_CallerDisposesQuantizerEarly_IndexKeepsWorking()
     {
         var quantizer = new IndexFlatL2(4);
         using var index = new IndexIVFFlat<IndexFlatL2>(quantizer, 2, ownQuantizer: false);
-        await index.TrainAsync(80, Vectors.Random(seed: 801, count: 80, dimensions: 4));
+        index.Train(80, Vectors.Random(seed: 801, count: 80, dimensions: 4));
         index.Nprobe = index.Nlist;
 
         var vectors = Vectors.Random(seed: 802, count: 8, dimensions: 4);
@@ -83,14 +83,14 @@ public class IndexIVFFlatTests
     }
 
     [Fact]
-    public async Task AddCore_StoresEveryVectorUnderTheSuppliedId()
+    public void AddCore_StoresEveryVectorUnderTheSuppliedId()
     {
         const int dimensions = 8;
         const int count = 4;
 
         using var quantizer = new IndexFlatL2(dimensions);
         using var index = new IndexIVFFlat<IndexFlatL2>(quantizer, 2);
-        await index.TrainAsync(64, Vectors.Random(seed: 301, count: 64, dimensions: dimensions));
+        index.Train(64, Vectors.Random(seed: 301, count: 64, dimensions: dimensions));
 
         var vectors = Vectors.Random(seed: 302, count: count, dimensions: dimensions);
 
@@ -118,14 +118,14 @@ public class IndexIVFFlatTests
     }
 
     [Fact]
-    public async Task AddCore_InvalidArguments_Throw()
+    public void AddCore_InvalidArguments_Throw()
     {
         const int dimensions = 8;
         const int count = 4;
 
         using var quantizer = new IndexFlatL2(dimensions);
         using var index = new IndexIVFFlat<IndexFlatL2>(quantizer, 2);
-        await index.TrainAsync(64, Vectors.Random(seed: 303, count: 64, dimensions: dimensions));
+        index.Train(64, Vectors.Random(seed: 303, count: 64, dimensions: dimensions));
 
         var vectors = Vectors.Random(seed: 304, count: count, dimensions: dimensions);
         long[] ids = [100, 200, 300, 400];
@@ -145,9 +145,9 @@ public class IndexIVFFlatTests
     }
 
     [Fact]
-    public async Task UpdateVectors_ReplacesTheStoredVector()
+    public void UpdateVectors_ReplacesTheStoredVector()
     {
-        using var index = await TrainedOnTwoClusters();
+        using var index = TrainedOnTwoClusters();
         index.Add(4, Clustered(seed: 1, perCluster: 2));
         index.DirectMap = true;
 
@@ -159,18 +159,18 @@ public class IndexIVFFlatTests
     }
 
     [Fact]
-    public async Task UpdateVectors_WithoutDirectMap_Throws()
+    public void UpdateVectors_WithoutDirectMap_Throws()
     {
-        using var index = await TrainedOnTwoClusters();
+        using var index = TrainedOnTwoClusters();
         index.Add(4, Clustered(seed: 1, perCluster: 2));
 
         Assert.Throws<FaissNativeException>(() => index.UpdateVectors([1], new float[4]));
     }
 
     [Fact]
-    public async Task UpdateVectors_VectorLengthMustMatchIdCount()
+    public void UpdateVectors_VectorLengthMustMatchIdCount()
     {
-        using var index = await TrainedOnTwoClusters();
+        using var index = TrainedOnTwoClusters();
         index.Add(4, Clustered(seed: 1, perCluster: 2));
         index.DirectMap = true;
 
@@ -181,24 +181,24 @@ public class IndexIVFFlatTests
     }
 
     [Fact]
-    public async Task ImbalanceFactor_ReflectsHowListsAreFilled()
+    public void ImbalanceFactor_ReflectsHowListsAreFilled()
     {
-        using var empty = await TrainedOnTwoClusters();
+        using var empty = TrainedOnTwoClusters();
         Assert.True(double.IsNaN(empty.ImbalanceFactor), "An empty index has no distribution (0/0).");
 
-        using var balanced = await TrainedOnTwoClusters();
+        using var balanced = TrainedOnTwoClusters();
         balanced.Add(8, Clustered(seed: 2, perCluster: 4));
         Assert.Equal(1.0, balanced.ImbalanceFactor, precision: 9);
 
-        using var skewed = await TrainedOnTwoClusters();
+        using var skewed = TrainedOnTwoClusters();
         skewed.Add(4, Clustered(seed: 3, perCluster: 4).AsSpan(0, 4 * 4));
         Assert.Equal(2.0, skewed.ImbalanceFactor, precision: 9);
     }
 
-    private static async Task<IndexIVFFlat<IndexFlatL2>> TrainedOnTwoClusters()
+    private static IndexIVFFlat<IndexFlatL2> TrainedOnTwoClusters()
     {
         var index = new IndexIVFFlat<IndexFlatL2>(new IndexFlatL2(4), 2, ownQuantizer: true);
-        await index.TrainAsync(64, Clustered(seed: 861, perCluster: 32));
+        index.Train(64, Clustered(seed: 861, perCluster: 32));
         return index;
     }
 

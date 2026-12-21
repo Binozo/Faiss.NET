@@ -485,7 +485,7 @@ public class MultiGpuSquadOperationsContractTests
         using var shards = GpuIndexProvider.TransferToGpuSharded(providers.Items, [0, last], cpu);
         Assert.False(shards.IsTrained);
 
-        await shards.TrainAsync(256, Vectors.Random(seed: 98, count: 256, dimensions: Dimensions));
+        shards.Train(256, Vectors.Random(seed: 98, count: 256, dimensions: Dimensions));
         shards.Add(Stored, stored);
 
         Assert.True(shards.IsTrained);
@@ -501,7 +501,7 @@ public class MultiGpuSquadOperationsContractTests
     {
         var queries = Vectors.Random(seed: 2, count: 8, dimensions: 16);
         using var cpu = new Faiss.Cpu.Indexes.Approximate.IndexIVFPQ(16, n: 4, m: 4, polysemy: true) { Nprobe = 4 };
-        await cpu.TrainAsync(1024, Vectors.Random(seed: 98, count: 1024, dimensions: 16));
+        cpu.Train(1024, Vectors.Random(seed: 98, count: 1024, dimensions: 16));
         cpu.Add(Stored, Vectors.Random(seed: 1, count: Stored, dimensions: 16));
         using var providers = new ProviderSet(2);
 
@@ -522,7 +522,7 @@ public class MultiGpuSquadOperationsContractTests
     private static IndexIVFFlat<IndexFlatL2> IvfL2(int count, int trainingSeed = 98)
     {
         var index = new IndexIVFFlat<IndexFlatL2>(new IndexFlatL2(Dimensions), nlist: 4, ownQuantizer: true) { Nprobe = 4 };
-        index.TrainAsync(256, Vectors.Random(seed: trainingSeed, count: 256, dimensions: Dimensions)).GetAwaiter().GetResult();
+        index.Train(256, Vectors.Random(seed: trainingSeed, count: 256, dimensions: Dimensions));
         if (count > 0)
             index.Add(count, Vectors.Random(seed: 1, count: count, dimensions: Dimensions), Enumerable.Range(0, count).Select(i => (long)i).ToArray());
         return index;
@@ -531,7 +531,7 @@ public class MultiGpuSquadOperationsContractTests
     private static IndexIVFScalarQuantizer<IndexFlatL2> Sq(QuantizerType type, int count)
     {
         var index = new IndexIVFScalarQuantizer<IndexFlatL2>(new IndexFlatL2(Dimensions), Dimensions, nlist: 4, type, ownQuantizer: true) { Nprobe = 4 };
-        index.TrainAsync(256, Vectors.Random(seed: 98, count: 256, dimensions: Dimensions)).GetAwaiter().GetResult();
+        index.Train(256, Vectors.Random(seed: 98, count: 256, dimensions: Dimensions));
         if (count > 0)
             index.Add(count, Vectors.Random(seed: 1, count: count, dimensions: Dimensions), Enumerable.Range(0, count).Select(i => (long)i).ToArray());
         return index;

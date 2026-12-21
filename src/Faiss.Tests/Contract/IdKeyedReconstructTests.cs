@@ -92,11 +92,11 @@ public class IdKeyedReconstructTests
     }
 
     [Fact]
-    public async Task ComputeResidualBatch_IvfWithoutDirectMap_ThrowsInsteadOfAborting()
+    public void ComputeResidualBatch_IvfWithoutDirectMap_ThrowsInsteadOfAborting()
     {
         using var quantizer = new IndexFlatL2(Dimensions);
         using var index = new IndexIVFFlat<IndexFlatL2>(quantizer, 2);
-        await index.TrainAsync(64, Vectors.Random(seed: 814, count: 64, dimensions: Dimensions));
+        index.Train(64, Vectors.Random(seed: 814, count: 64, dimensions: Dimensions));
         index.Add(Ids.Length, Data);
 
         Assert.Throws<FaissNativeException>(() => index.ComputeResidual(Data.AsSpan(0, 2 * Dimensions), new float[2 * Dimensions], [0, 1]));

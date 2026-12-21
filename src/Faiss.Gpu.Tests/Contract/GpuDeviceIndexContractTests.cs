@@ -94,7 +94,7 @@ public class GpuDeviceIndexContractTests
         using var gpu = c.ToGpu(provider, cpu, 0);
         var trainable = (ITrainableFloatIndex)gpu;
 
-        await trainable.TrainAsync(c.TrainCount, c.TrainingVectors());
+        trainable.Train(c.TrainCount, c.TrainingVectors());
         ((IIDSequentialFloatIndex)gpu).Add(Stored, stored);
 
         Assert.True(trainable.IsTrained);

@@ -446,6 +446,17 @@ public class VectorTransformTests
     }
 
     [Fact]
+    public void Train_AlreadyTrainedTransform_IsANoOp()
+    {
+        using var transform = new NormalizationTransform(Dimensions);
+        Assert.True(transform.IsTrained);
+
+        transform.Train(Count, Vectors.Random(seed: 235, count: Count, dimensions: Dimensions));
+
+        Assert.True(transform.IsTrained);
+    }
+
+    [Fact]
     public void ReverseTransform_InvalidBuffers_Throw()
     {
         using var transform = new CenteringTransform(Dimensions);

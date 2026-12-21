@@ -57,7 +57,7 @@ public class GpuUnsupportedCloneContractTests
     {
         var stored = Vectors.Random(seed: 1, count: 32, dimensions: 16);
         using var cpu = new IndexIVFPQ(16, n: 4, m: 4, subQuantizer: 4) { Nprobe = 4 };
-        await cpu.TrainAsync(1024, Vectors.Random(seed: 98, count: 1024, dimensions: 16));
+        cpu.Train(1024, Vectors.Random(seed: 98, count: 1024, dimensions: 16));
         cpu.Add(32, stored);
         using var provider = new GpuResourcesProvider();
 
@@ -112,7 +112,7 @@ public class GpuUnsupportedCloneContractTests
     {
         const int dimensions = 6143;
         using var cpu = new IndexIVFScalarQuantizer<IndexFlatL2>(new IndexFlatL2(dimensions), dimensions, nlist: 2, QuantizerType.QT_8bit, ownQuantizer: true);
-        await cpu.TrainAsync(64, Vectors.Random(seed: 98, count: 64, dimensions: dimensions));
+        cpu.Train(64, Vectors.Random(seed: 98, count: 64, dimensions: dimensions));
         cpu.Add(8, Vectors.Random(seed: 1, count: 8, dimensions: dimensions));
         using var first = new GpuResourcesProvider();
         using var second = new GpuResourcesProvider();
@@ -163,7 +163,7 @@ public class GpuUnsupportedCloneContractTests
         var vectors = Vectors.Random(seed: 1, count: stored, dimensions: 8);
         var queries = Vectors.Random(seed: 2, count: 8, dimensions: 8);
         using var cpu = new IndexIVFFlat<IndexScalarQuantizer>(new IndexScalarQuantizer(8, QuantizerType.QT_fp16), nlist: 4, ownQuantizer: true) { Nprobe = 4 };
-        await cpu.TrainAsync(256, Vectors.Random(seed: 98, count: 256, dimensions: 8));
+        cpu.Train(256, Vectors.Random(seed: 98, count: 256, dimensions: 8));
         cpu.Add(stored, vectors);
         using var first = new GpuResourcesProvider();
         using var second = new GpuResourcesProvider();

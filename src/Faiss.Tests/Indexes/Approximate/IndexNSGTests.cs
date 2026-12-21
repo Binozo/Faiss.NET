@@ -33,7 +33,7 @@ public class IndexNSGTests
 
     [Theory]
     [MemberData(nameof(TrainableCases))]
-    public async Task Quantized_AddBeforeTraining_Throws(NSGCase c)
+    public void Quantized_AddBeforeTraining_Throws(NSGCase c)
     {
         using var index = c.Create();
         var trainable = Assert.IsAssignableFrom<ITrainableFloatIndex>(index);
@@ -41,7 +41,7 @@ public class IndexNSGTests
         Assert.False(trainable.IsTrained);
         Assert.Throws<FaissUntrainedException>(() => index.Add(Count, Data));
 
-        await trainable.TrainAsync(512, Vectors.Random(seed: 881, count: 512, dimensions: Dimensions));
+        trainable.Train(512, Vectors.Random(seed: 881, count: 512, dimensions: Dimensions));
         Assert.True(trainable.IsTrained);
         index.Add(Count, Data);
         Assert.Equal(Count, index.TotalCount);
@@ -49,9 +49,9 @@ public class IndexNSGTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public async Task EveryStoredVector_FindsItself(NSGCase c)
+    public void EveryStoredVector_FindsItself(NSGCase c)
     {
-        using var index = await Populated(c);
+        using var index = Populated(c);
         var labels = new long[Count];
 
         index.Search(Count, Data, 1, new float[Count], labels);
@@ -64,9 +64,9 @@ public class IndexNSGTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public async Task Reconstruct_MatchesSourceAndBatchMatchesSingleKeys(NSGCase c)
+    public void Reconstruct_MatchesSourceAndBatchMatchesSingleKeys(NSGCase c)
     {
-        using var index = await Populated(c);
+        using var index = Populated(c);
         var batch = index.Reconstruct(0, 4);
 
         for (var i = 0; i < 4; i++)
@@ -92,9 +92,9 @@ public class IndexNSGTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public async Task ComputeResidual_IsInputMinusReconstruction(NSGCase c)
+    public void ComputeResidual_IsInputMinusReconstruction(NSGCase c)
     {
-        using var index = await Populated(c);
+        using var index = Populated(c);
         var query = Vectors.Random(seed: 882, count: 1, dimensions: Dimensions);
         var residual = new float[Dimensions];
 
@@ -109,9 +109,9 @@ public class IndexNSGTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public async Task Clone_KeepsTypeAndResults(NSGCase c)
+    public void Clone_KeepsTypeAndResults(NSGCase c)
     {
-        using var index = await Populated(c);
+        using var index = Populated(c);
         using var clone = index.Clone();
 
         Assert.IsType(index.GetType(), clone);
@@ -123,11 +123,11 @@ public class IndexNSGTests
         Assert.Equal(expected, actual);
     }
 
-    private static async Task<IndexNSG> Populated(NSGCase c)
+    private static IndexNSG Populated(NSGCase c)
     {
         var index = c.Create();
         if (index is ITrainableFloatIndex trainable)
-            await trainable.TrainAsync(512, Vectors.Random(seed: 881, count: 512, dimensions: Dimensions));
+            trainable.Train(512, Vectors.Random(seed: 881, count: 512, dimensions: Dimensions));
 
         index.Add(Count, Data);
         return index;
