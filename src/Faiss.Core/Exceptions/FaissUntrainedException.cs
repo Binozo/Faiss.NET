@@ -2,7 +2,7 @@ namespace Faiss.Exceptions;
 
 /// <summary>
 /// Thrown when a user tries to add vectors to an index that requires training (like IVF)
-/// before actually calling TrainAsync().
+/// before actually calling Train().
 /// </summary>
 public class FaissUntrainedException : FaissException
 {
