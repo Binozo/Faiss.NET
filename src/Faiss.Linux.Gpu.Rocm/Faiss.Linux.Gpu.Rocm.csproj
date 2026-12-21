@@ -9,6 +9,8 @@
         <PackageId>Faiss.NET.Gpu.Native.Rocm.Linux</PackageId>
         <Description>Native Linux (x64) ROCm binaries for the Faiss.NET GPU extension. Requires an AMD GPU.</Description>
         <PackageTags>faiss vector search similarity-search machine-learning ai knn hnsw embeddings linux gpu rocm amd x64</PackageTags>
+
+        <FaissNativeDownload Condition="'$(FaissGpuNatives)' == 'true'">true</FaissNativeDownload>
     </PropertyGroup>
 
     <ItemGroup>

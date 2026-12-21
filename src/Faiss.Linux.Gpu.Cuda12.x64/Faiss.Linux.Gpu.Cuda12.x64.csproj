@@ -9,6 +9,8 @@
         <PackageId>Faiss.NET.Gpu.Native.Cuda12.Linux.x64</PackageId>
         <Description>Native Linux x64 CUDA 12.8 binaries for the Faiss.NET GPU extension. Requires an NVIDIA GPU.</Description>
         <PackageTags>faiss vector search similarity-search machine-learning ai knn hnsw embeddings linux gpu cuda nvidia x64</PackageTags>
+
+        <FaissNativeDownload Condition="'$(FaissGpuNatives)' == 'true'">true</FaissNativeDownload>
     </PropertyGroup>
 
     <ItemGroup>
