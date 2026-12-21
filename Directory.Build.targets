@@ -11,6 +11,9 @@
     <FaissNativeUrl Condition="'$(FaissNativeUrl)' == '' and '$(FaissNativeSource)' == 'nuget'">https://api.nuget.org/v3-flatcontainer/$(FaissNativePackageId.ToLowerInvariant())/$(FaissNativeVersion.ToLowerInvariant())/$(_FaissNupkg.ToLowerInvariant())</FaissNativeUrl>
     <FaissNativeUrl Condition="'$(FaissNativeUrl)' == '' and '$(FaissNativeSource)' == 'github'">https://github.com/$(FaissNativeGitHubRepo)/releases/download/$(FaissNativeGitHubTag)/$(_FaissNupkg)</FaissNativeUrl>
 
+  </PropertyGroup>
+
+  <PropertyGroup>
     <_FaissRuntimesDir>$(MSBuildProjectDirectory)/runtimes/</_FaissRuntimesDir>
     <_FaissMarker>$(_FaissRuntimesDir)downloaded.version</_FaissMarker>
   </PropertyGroup>
@@ -63,5 +66,17 @@
 
     <Warning Condition="'$(_FaissNeed)' == 'true' and '$(MSBuildIsRestoring)' != 'true'"
              Text="Faiss.NET: natives were downloaded during build (restore was skipped). Build once more so they are copied to bin/." />
+  </Target>
+
+  <Target Name="FaissCleanNatives"
+          AfterTargets="Clean"
+          Condition="Exists('$(_FaissMarker)')">
+    <ItemGroup>
+      <_FaissDownloaded Include="$(_FaissRuntimesDir)*/native/**"
+                        Exclude="$(_FaissRuntimesDir)**/.*" />
+    </ItemGroup>
+    <Delete Files="@(_FaissDownloaded);$(_FaissMarker)" />
+    <RemoveDir Directories="$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'faiss-natives'))"
+               ContinueOnError="true" />
   </Target>
 </Project>
