@@ -18,14 +18,6 @@ Faiss.NET gives you near-native performance with clean, idiomatic C# wrappers wh
 - Faiss [v1.16.1](https://github.com/facebookresearch/faiss/releases/tag/v1.16.1)
 - .NET 9.0
 
-> [!NOTE]
-> BETA: This library is considered stable and ready for initial usage testwise.
-
-## Development Roadmap
-- [ ] Adding a VectorData extension (~ December 2026)
-- [ ] Adding example project        (~ December 2026)
-- [ ] v1.0 Release 🚀               (~ December 2026)
-
 ## Features
 - Thin, "bare-metal" bindings with minimal overhead
 - Extensions on top bindings for excellent DX
@@ -39,7 +31,10 @@ Faiss.NET gives you near-native performance with clean, idiomatic C# wrappers wh
 
 - [Installation](#installation)
 - [Usage](#usage)
+- [`Microsoft.Extensions.VectorData` Extension](#microsoftextensionsvectordata-extension)
 - [Supported Platforms](#supported-platforms)
+- [Building from source](#building-from-source)
+- [Example Project (Server)](#example-project-server)
 - [License](#license)
 
 ## Installation
@@ -121,7 +116,7 @@ QueryResults queryResult = searchResult.GetQueryResults(0);
 for (int i = 0; i < searchResult.K; i++)
 {
     float distance = queryResult.Distances[i];
-    long label     = queryResult.Labels[i];
+    long label     = queryResult.Labels[i]; // A label of `-1` signals end of result list
 
     Console.WriteLine($"Rank {i}: label={label}, dist={distance}");
 }
@@ -145,6 +140,8 @@ var reconstructed = readIndex.Reconstruct(0); // [1, 2, 3, 4]
 ### Approximate indexes with Factory
 The factory string mirrors the upstream Faiss API: `HNSW32`, `IVF256,Flat`, `PQ8x12`, and so on.
 
+<sub>See https://github.com/facebookresearch/faiss/wiki/The-index-factory for reference.</sub>
+
 ```csharp
 using Faiss.Cpu.Extensions;
 using Faiss.Cpu.Factory;
@@ -160,9 +157,9 @@ using var result = index.Search([1f, 2f, 3f, 4f], k: 1);
 
 Composite indexes (`IndexIDMap`, `IndexIVFFlat`, `IndexPreTransform`, `IndexShards`, …) wrap other indexes. Who frees the wrapped index is decided once, at construction:
 
-- `takeOwnership: true` (or `ownQuantizer`, `ownSubIndex`, …): the composite frees it. Your original reference is closed immediately; use the composite's view instead (e.g. `IndexIDMap.SubIndex`), which is valid until the composite is disposed.
-- `takeOwnership: false`: you keep ownership and keep using your object. The composite keeps it alive while it needs it, so disposing yours early is safe.
-- Clone, deserialization and the factory  return composites that own their parts; exposed parts are views.
+Either you set `takeOwnership: true` (or `ownQuantizer`, `ownSubIndex`, …) causing the composite to instantly free the child index while your original reference gets closed too. In return you get a view instead through the composite (e.g. `IndexIDMap.SubIndex`) which is valid until the composite is disposed.
+
+Otherwise, using `takeOwnership: false` you keep the ownership and your object. The composite hijacks it instead to keep it alive while the composite itself is alive without you being able to dispose it early by accident.
 
 ```csharp
 using var map = new IndexIDMap<IndexFlatL2>(new IndexFlatL2(dimensions: 4), takeOwnership: true);
@@ -190,6 +187,27 @@ var results = searchResult.Length; // 1
 using var transferredCpuIndex = GpuIndexProvider.TransferToCpu(gpuIndex); // IndexFlatIP
 results = searchResult.Length; // 1
 ```
+
+## `Microsoft.Extensions.VectorData` Extension
+
+> [!NOTE]
+> Consider this extension BETA. It is currently being used in production and will be completed soon.
+
+Add the `Faiss.NET.VectorData` nuget package to your project:
+```shell
+$ dotnet add package Faiss.NET.VectorData
+```
+
+Get your `VectorStore`:
+```csharp
+using Faiss.VectorData;
+
+using VectorStore vectorStore = new FaissVectorStore();
+```
+
+Use it: https://learn.microsoft.com/en-us/dotnet/ai/vector-stores/overview
+
+Further tuning documentation will follow.
 
 ## Supported Platforms
 
@@ -229,6 +247,50 @@ results = searchResult.Length; // 1
 | gfx1100 / 1101 / 1102 | RDNA3        | Radeon RX 7700–7900 series               |
 | gfx1200 / 1201        | RDNA4        | Radeon RX 9060 series and RX 9070 series |
 
+## Building from source
+
+```shell
+$ git clone https://github.com/Binozo/Faiss.NET
+$ cd Faiss.NET
+$ dotnet restore
+```
+
+`dotnet restore` will automatically download the prebuilt faiss binaries from the [published nugets](https://www.nuget.org/packages/Faiss.NET.Interop) so you can instantly run this project locally without any need of additional compile steps.
+
+If you wish to have the GPU binaries downloaded too (they are GBs big) run `dotnet restore -p:FaissGpuNatives=true` instead.
+
+The native faiss binaries aren't checked in. `dotnet restore` (and any `dotnet build`/`test`/`pack`, which restore implicitly) downloads them from the published NuGet packages into each project's `runtimes/<rid>/native/` folder and writes a `runtimes/downloaded.version` marker.
+
+Your own placed binaries without a marker will not be overridden.
+
+Run `dotnet clean` to remove the downloaded binaries.
+
+## Example Project (Server)
+Want to see how you can use `Faiss.NET` in your project using a real example?
+Then see the example server project at `src/Faiss.Server/Faiss.Server.csproj`! It can be run as a basic microservice too.
+
+> [!NOTE]
+> The server is still in development
+
+Quick run example:
+```shell
+$ docker run --rm -p 8080:8080 ghcr.io/binozo/faiss.net-server:latest
+```
+
+or with GPU support:
+
+CUDA:
+```shell
+$ docker run --rm --gpus all -p 8080:8080 ghcr.io/binozo/faiss.net-server:latest-cuda
+```
+
+ROCm:
+```shell
+$ docker run --rm --device /dev/kfd --device /dev/dri \
+    --group-add $(getent group render | cut -d: -f3) \
+    --group-add $(getent group video | cut -d: -f3) \
+    -p 8080:8080 ghcr.io/binozo/faiss.net-server:latest-rocm
+```
 
 <details>
 <summary>
