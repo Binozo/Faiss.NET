@@ -5,5 +5,7 @@ namespace Faiss.Server;
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
 [JsonSerializable(typeof(CreateIndexRequest))]
-[JsonSerializable(typeof(IReadOnlyList<IndexInfo>))]
+[JsonSerializable(typeof(AddFloatVectorsRequest))]
+[JsonSerializable(typeof(AddBinaryVectorsRequest))]
+[JsonSerializable(typeof(IReadOnlyList<IndexResponse>))]
 internal partial class AppJsonContext : JsonSerializerContext;
