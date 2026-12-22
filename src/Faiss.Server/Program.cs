@@ -21,6 +21,8 @@ builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower;
     o.SerializerOptions.DictionaryKeyPolicy  = JsonNamingPolicy.SnakeCaseLower;
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter<MetricType>(JsonNamingPolicy.SnakeCaseLower));
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter<IndexKind>(JsonNamingPolicy.SnakeCaseLower));
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter<IndexCapabilities>(JsonNamingPolicy.SnakeCaseLower));
     o.SerializerOptions.TypeInfoResolverChain.Insert(0, AppJsonContext.Default);
 });
 
