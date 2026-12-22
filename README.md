@@ -259,8 +259,6 @@ $ dotnet restore
 
 If you wish to have the GPU binaries downloaded too (they are GBs big) run `dotnet restore -p:FaissGpuNatives=true` instead.
 
-The native faiss binaries aren't checked in. `dotnet restore` (and any `dotnet build`/`test`/`pack`, which restore implicitly) downloads them from the published NuGet packages into each project's `runtimes/<rid>/native/` folder and writes a `runtimes/downloaded.version` marker.
-
 Your own placed binaries without a marker will not be overridden.
 
 Run `dotnet clean` to remove the downloaded binaries.
