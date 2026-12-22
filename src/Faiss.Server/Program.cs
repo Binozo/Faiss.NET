@@ -3,6 +3,8 @@ using System.Text.Json.Serialization;
 using Faiss.Models;
 using Faiss.Server;
 using Faiss.Server.Endpoints;
+using Faiss.Server.Exceptions;
+using Faiss.Server.Models;
 using Faiss.Server.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -26,17 +28,16 @@ builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.TypeInfoResolverChain.Insert(0, AppJsonContext.Default);
 });
 
+builder.Services.AddExceptionHandler<ClientErrorExceptionHandler>();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
+app.UseExceptionHandler();
+
 if (app.Environment.IsDevelopment())
 {
-    app.UseDeveloperExceptionPage();
     app.MapOpenApi();
-}
-else
-{
-    app.UseExceptionHandler();
 }
 
 app.MapIndexEndpoints();
