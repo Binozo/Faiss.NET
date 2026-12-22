@@ -1,4 +1,4 @@
-FROM alpine:3.24 AS faiss-builder
+FROM alpine:3.25 AS faiss-builder
 
 RUN apk add --no-cache \
     cmake \
@@ -31,22 +31,22 @@ RUN cmake -B build . \
 
 RUN make -C build -j $(nproc) faiss_c
 
-FROM mcr.microsoft.com/dotnet/sdk:11.0-alpine-aot AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0-alpine3.25-aot AS build
 ARG TARGETARCH
 WORKDIR /server
 
+COPY Directory.Build.props Directory.Build.targets ./
+
 COPY src/Faiss.Linux/Faiss.Linux.csproj src/Faiss.Linux/
-COPY src/Faiss.Native/Faiss.Native.csproj src/Faiss.Native/
 
 COPY src/Faiss.Core/Faiss.csproj src/Faiss.Core/
 COPY src/Faiss.Interop/Faiss.Interop.csproj src/Faiss.Interop/
 COPY src/Faiss.Cpu/Faiss.Cpu.csproj src/Faiss.Cpu/
 
 COPY src/Faiss.Server/Faiss.Server.csproj src/Faiss.Server/
-RUN dotnet restore src/Faiss.Server/Faiss.Server.csproj -a $TARGETARCH
+RUN dotnet restore src/Faiss.Server/Faiss.Server.csproj -a $TARGETARCH -p:FaissRuntime=Linux -p:FaissBackend=Cpu -p:ContinuousIntegrationBuild=true
 
 COPY src/Faiss.Linux/ src/Faiss.Linux/
-COPY src/Faiss.Native/ src/Faiss.Native/
 
 COPY src/Faiss.Core/ src/Faiss.Core/
 COPY src/Faiss.Interop/ src/Faiss.Interop/
@@ -54,9 +54,9 @@ COPY src/Faiss.Cpu/ src/Faiss.Cpu/
 
 COPY src/Faiss.Server/ src/Faiss.Server/
 
-RUN dotnet publish src/Faiss.Server/Faiss.Server.csproj -c Release -a $TARGETARCH -p:FaissRuntime=Linux -p:FaissBackend=Cpu -p:ContinuousIntegrationBuild=true --no-restore -o /server/app
+RUN dotnet publish src/Faiss.Server/Faiss.Server.csproj -c Release -a $TARGETARCH -p:FaissRuntime=Linux -p:FaissBackend=Cpu -p:ContinuousIntegrationBuild=true -p:CopyOutputSymbolsToPublishDirectory=false -warnaserror:MSB9008 --no-restore -o /server/app
 
-FROM mcr.microsoft.com/dotnet/runtime-deps:11.0-alpine AS final
+FROM mcr.microsoft.com/dotnet/runtime-deps:11.0-alpine3.25 AS final
 
 RUN apk add --no-cache libgomp openblas
 

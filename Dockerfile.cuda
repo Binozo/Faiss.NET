@@ -1,4 +1,4 @@
-FROM nvidia/cuda:12.8.0-devel-ubuntu24.04 AS faiss-builder
+FROM nvidia/cuda:13.5.1-devel-ubuntu24.04 AS faiss-builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     cmake \
@@ -33,7 +33,7 @@ RUN cmake -B build . \
 
 RUN make -C build -j $(nproc) faiss_c
 
-FROM nvidia/cuda:12.8.0-devel-ubuntu24.04 AS build
+FROM nvidia/cuda:13.5.1-devel-ubuntu24.04 AS build
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libicu74 \
     && rm -rf /var/lib/apt/lists/* 
@@ -47,28 +47,36 @@ RUN ln -s /usr/share/dotnet/dotnet /usr/bin/dotnet
 ARG TARGETARCH
 WORKDIR /server
 
-COPY src/Faiss.Linux/Faiss.Linux.csproj src/Faiss.Linux/
-COPY src/Faiss.Native/Faiss.Native.csproj src/Faiss.Native/
+COPY Directory.Build.props Directory.Build.targets ./
+
+COPY src/Faiss.Linux.Gpu.Cuda/Faiss.Linux.Gpu.Cuda.csproj src/Faiss.Linux.Gpu.Cuda/
+COPY src/Faiss.Linux.Gpu.Cuda.x64/Faiss.Linux.Gpu.Cuda.x64.csproj src/Faiss.Linux.Gpu.Cuda.x64/
+COPY src/Faiss.Linux.Gpu.Cuda.arm64/Faiss.Linux.Gpu.Cuda.arm64.csproj src/Faiss.Linux.Gpu.Cuda.arm64/
+COPY src/Faiss.Native.Gpu.Cuda/Faiss.Native.Gpu.Cuda.csproj src/Faiss.Native.Gpu.Cuda/
 
 COPY src/Faiss.Core/Faiss.csproj src/Faiss.Core/
 COPY src/Faiss.Interop/Faiss.Interop.csproj src/Faiss.Interop/
 COPY src/Faiss.Cpu/Faiss.Cpu.csproj src/Faiss.Cpu/
+COPY src/Faiss.Gpu/Faiss.Gpu.csproj src/Faiss.Gpu/
 
 COPY src/Faiss.Server/Faiss.Server.csproj src/Faiss.Server/
-RUN dotnet restore src/Faiss.Server/Faiss.Server.csproj -a $TARGETARCH
+RUN dotnet restore src/Faiss.Server/Faiss.Server.csproj -a $TARGETARCH -p:FaissRuntime=Linux -p:FaissBackend=Cuda -p:ContinuousIntegrationBuild=true
 
-COPY src/Faiss.Linux/ src/Faiss.Linux/
-COPY src/Faiss.Native/ src/Faiss.Native/
+COPY src/Faiss.Linux.Gpu.Cuda/ src/Faiss.Linux.Gpu.Cuda/
+COPY src/Faiss.Linux.Gpu.Cuda.x64/ src/Faiss.Linux.Gpu.Cuda.x64/
+COPY src/Faiss.Linux.Gpu.Cuda.arm64/ src/Faiss.Linux.Gpu.Cuda.arm64/
+COPY src/Faiss.Native.Gpu.Cuda/ src/Faiss.Native.Gpu.Cuda/
 
 COPY src/Faiss.Core/ src/Faiss.Core/
 COPY src/Faiss.Interop/ src/Faiss.Interop/
 COPY src/Faiss.Cpu/ src/Faiss.Cpu/
+COPY src/Faiss.Gpu/ src/Faiss.Gpu/
 
 COPY src/Faiss.Server/ src/Faiss.Server/
 
-RUN dotnet publish src/Faiss.Server/Faiss.Server.csproj -c Release -a $TARGETARCH -p:FaissRuntime=Linux -p:FaissBackend=Cuda -p:ContinuousIntegrationBuild=true --no-restore -o /server/app
+RUN dotnet publish src/Faiss.Server/Faiss.Server.csproj -c Release -a $TARGETARCH -p:FaissRuntime=Linux -p:FaissBackend=Cuda -p:ContinuousIntegrationBuild=true -p:CopyOutputSymbolsToPublishDirectory=false -warnaserror:MSB9008 --no-restore -o /server/app
 
-FROM nvidia/cuda:12.8.0-runtime-ubuntu24.04 AS final
+FROM nvidia/cuda:13.5.1-runtime-ubuntu24.04 AS final
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libgomp1 libopenblas0-pthread \
@@ -78,8 +86,11 @@ WORKDIR /app
 COPY --from=build /server/app .
 COPY --from=faiss-builder /build/faiss/build/c_api/libfaiss_c.so /build/faiss/build/faiss/libfaiss.so ./
 
+ENV APP_UID=1654
+RUN mkdir -p /app/data && chown $APP_UID:$APP_UID /app/data
 VOLUME /app/data
 
+USER $APP_UID:$APP_UID
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 ENTRYPOINT ["./Faiss.NET.Server"]
