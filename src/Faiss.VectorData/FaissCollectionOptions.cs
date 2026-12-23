@@ -5,7 +5,15 @@ namespace Faiss.VectorData;
 
 public sealed class FaissCollectionOptions : VectorStoreCollectionOptions
 {
-    public int BatchSize { get; set; } = 1024 * 10;
+    public int BatchSize
+    {
+        get;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
+            field = value;
+        }
+    } = 1024 * 10;
 
     /// <summary>
     /// Only for <see cref="IndexKind.Hnsw"/>: how many candidates a search keeps track of, also known as <c>efSearch</c>.

@@ -86,7 +86,10 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
         => _store.EnsureCollectionDeletedAsync(Name, cancellationToken);
 
     public override Task UpsertAsync(TRecord record, CancellationToken cancellationToken = default)
-        => UpsertAsync([record], cancellationToken);
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        return UpsertAsync([record], cancellationToken);
+    }
 
     public override async Task UpsertAsync(IEnumerable<TRecord> records, CancellationToken cancellationToken = default)
     {
@@ -95,7 +98,8 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
 
         GetState();
 
-        foreach (var chunk in records.Chunk(_options.BatchSize))
+        int batchSize = Math.Min(_options.BatchSize, Math.Max(1, Array.MaxLength / _model.VectorProperty.Dimensions));
+        foreach (var chunk in records.Chunk(batchSize))
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -103,6 +107,7 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
             var lastIndexByKey = new Dictionary<object, int>(chunk.Length);
             for (int i = 0; i < chunk.Length; i++)
             {
+                ArgumentNullException.ThrowIfNull(chunk[i], nameof(records));
                 chunkKeys[i] = GetOrGenerateKey(chunk[i]);
                 lastIndexByKey[chunkKeys[i]] = i;
             }
@@ -172,7 +177,10 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
     }
 
     public override Task DeleteAsync(TKey key, CancellationToken cancellationToken = default)
-        => DeleteAsync([key], cancellationToken);
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        return DeleteAsync([key], cancellationToken);
+    }
 
     public override Task DeleteAsync(IEnumerable<TKey> keys, CancellationToken cancellationToken = default)
     {
@@ -181,7 +189,11 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
         if (cancellationToken.IsCancellationRequested)
             return Task.FromCanceled(cancellationToken);
 
-        object[] keysToDelete = keys.Select(key => (object)key).ToArray();
+        object[] keysToDelete = keys.Select(key =>
+        {
+            ArgumentNullException.ThrowIfNull(key, nameof(keys));
+            return (object)key;
+        }).ToArray();
 
         var state = EnterWriteLock();
         try
@@ -219,6 +231,7 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
             if (vectorProperty.EmbeddingGenerationDispatcher is null)
                 throw new NotSupportedException(VectorDataStrings.InvalidSearchInputAndNoEmbeddingGeneratorWasConfigured(searchValue.GetType(), FaissModelBuilder.SupportedVectorTypes));
 
+            GetState();
             queryVector = await vectorProperty.GenerateEmbeddingAsync(searchValue, cancellationToken).ConfigureAwait(false);
         }
 
@@ -241,28 +254,32 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
                 }
             }
 
-            int count = (int)Math.Min((long)top + options.Skip, allowedIds?.Count ?? state.Records.Count);
-
-            float[] distances = ArrayPool<float>.Shared.Rent(count);
-            long[] labels = ArrayPool<long>.Shared.Rent(count);
-            try
+            int candidates = allowedIds?.Count ?? state.Records.Count;
+            if (options.Skip < candidates)
             {
-                int found = state.Search(query, allowedIds, _options, distances.AsSpan(0, count), labels.AsSpan(0, count));
+                int count = (int)Math.Min((long)top + options.Skip, candidates);
 
-                for (int i = options.Skip; i < found; i++)
+                float[] distances = ArrayPool<float>.Shared.Rent(count);
+                long[] labels = ArrayPool<long>.Shared.Rent(count);
+                try
                 {
-                    float score = FaissMapping.PreProcessIndexSearchResult(state.DistanceFunction, distances[i]);
+                    int found = state.Search(query, allowedIds, _options, distances.AsSpan(0, count), labels.AsSpan(0, count));
 
-                    if (options.ScoreThreshold is not null && (higherIsBetter ? score < options.ScoreThreshold : score > options.ScoreThreshold))
-                        break; // As results are sorted, nothing after this one will pass either
+                    for (int i = options.Skip; i < found; i++)
+                    {
+                        float score = FaissMapping.PreProcessIndexSearchResult(state.DistanceFunction, distances[i]);
 
-                    result.Add(new VectorSearchResult<TRecord>(ToRecord(state, labels[i], options.IncludeVectors), score));
+                        if (options.ScoreThreshold is not null && (higherIsBetter ? score < options.ScoreThreshold : score > options.ScoreThreshold))
+                            break; // As results are sorted, nothing after this one will pass either
+
+                        result.Add(new VectorSearchResult<TRecord>(ToRecord(state, labels[i], options.IncludeVectors), score));
+                    }
                 }
-            }
-            finally
-            {
-                ArrayPool<float>.Shared.Return(distances);
-                ArrayPool<long>.Shared.Return(labels);
+                finally
+                {
+                    ArrayPool<float>.Shared.Return(distances);
+                    ArrayPool<long>.Shared.Return(labels);
+                }
             }
         }
         catch (FaissException exception)
@@ -280,6 +297,8 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
 
     public override Task<TRecord?> GetAsync(TKey key, RecordRetrievalOptions? options = null, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(key);
+
         if (cancellationToken.IsCancellationRequested)
             return Task.FromCanceled<TRecord?>(cancellationToken);
 
@@ -323,7 +342,7 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
                 .Select(entry => (Id: entry.Key, Record: GetFilterRecord(state, entry.Key, entry.Value)))
                 .Where(match => predicate(match.Record));
 
-            if (options.OrderBy is not null)
+            if (orderBy is { Length: > 0 })
             {
                 IOrderedEnumerable<(long Id, TRecord Record)>? ordered = null;
 

@@ -35,7 +35,7 @@ internal abstract class FaissCollectionState : IDisposable
     // An IVF index is trained again after this much growth, because the ideal number of lists depends on the number of vectors
     private const int RetrainingGrowth = 4;
 
-    private const int CopyBatchSize = 10_000;
+    private int CopyBatchSize => Math.Min(10_000, Math.Max(1, Array.MaxLength / Dimensions));
 
     private readonly ReaderWriterLockSlim _lock = new();
     private readonly Lock _writers = new();
@@ -128,7 +128,15 @@ internal abstract class FaissCollectionState : IDisposable
     public void EnterWriteLock()
     {
         _writers.Enter();
-        _lock.EnterWriteLock();
+        try
+        {
+            _lock.EnterWriteLock();
+        }
+        catch
+        {
+            _writers.Exit();
+            throw;
+        }
     }
 
     public void ExitWriteLock()
@@ -347,7 +355,7 @@ internal abstract class FaissCollectionState : IDisposable
 
                 (_index, index) = (index, _index);
                 _nlist = nlist;
-                _nextTrainingCount = Math.Max(_trainingThreshold, (long)RetrainingGrowth * count);
+                _nextTrainingCount = nlist == 0 ? _trainingThreshold : Math.Max(_trainingThreshold, (long)RetrainingGrowth * count);
                 _nextCleanupCount = _trainingThreshold;
 
                 // What was deleted before is not part of the new index
@@ -379,6 +387,13 @@ internal abstract class FaissCollectionState : IDisposable
         foreach (long[] chunk in sample.Take(sampleSize).Chunk(CopyBatchSize))
             foreach (Array vector in ReadVectors(chunk).Vectors)
                 Array.Copy(vector, 0, buffer, count++ * Dimensions, Dimensions);
+
+        // If everything was deleted in the meantime, fall back to a flat index instead of failing Train(0)
+        if (count == 0)
+        {
+            nlist = 0;
+            return FaissMapping.MapIndex(DistanceFunction, Microsoft.Extensions.VectorData.IndexKind.Flat, Dimensions);
+        }
 
         // Some may have been deleted in the meantime, and faiss needs at least one vector per list
         nlist = Math.Clamp(count, 1, nlist);

@@ -46,14 +46,17 @@ public sealed class FaissVectorStore : VectorStore
         return new FaissCollection<object, Dictionary<string, object?>>(this, name, new FaissCollectionOptions
         {
             Definition = definition,
-            EmbeddingGenerator = _options?.EmbeddingGenerator,
         });
     }
 
     public override Task<bool> CollectionExistsAsync(string name, CancellationToken cancellationToken = default)
-        => cancellationToken.IsCancellationRequested
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        return cancellationToken.IsCancellationRequested
             ? Task.FromCanceled<bool>(cancellationToken)
             : Task.FromResult(_collections.ContainsKey(name));
+    }
 
     public override async IAsyncEnumerable<string> ListCollectionNamesAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
@@ -66,6 +69,8 @@ public sealed class FaissVectorStore : VectorStore
 
     public override Task EnsureCollectionDeletedAsync(string name, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(name);
+
         if (cancellationToken.IsCancellationRequested)
             return Task.FromCanceled(cancellationToken);
 
@@ -83,6 +88,7 @@ public sealed class FaissVectorStore : VectorStore
 
         lock (_createLock)
         {
+            ObjectDisposedException.ThrowIf(_isDisposed, this);
             return _collections.GetOrAdd(name, _ => create());
         }
     }

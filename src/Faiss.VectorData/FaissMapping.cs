@@ -91,10 +91,11 @@ internal static class FaissMapping
         },
         DistanceFunction.HammingDistance => indexKind switch
         {
-            IndexKind.Flat => new IndexBinaryIDMap2<IndexBinaryFlat>("BFlat", dimensions * 8),
-            IndexKind.Hnsw => new IndexBinaryIDMap2<IndexBinaryHNSW>("BHNSW32", dimensions * 8),
-            IndexKind.IvfFlat => new IndexBinaryIVF(dimensions * 8, nlist),
-            _ => new IndexBinaryIDMap2<GenericBinaryIndex>(indexKind, dimensions * 8), // TODO: Note down the requirements like reconstruct?
+            IndexKind.Flat => new IndexBinaryIDMap2<IndexBinaryFlat>("BFlat", checked(dimensions * 8)),
+            IndexKind.Hnsw => new IndexBinaryIDMap2<IndexBinaryHNSW>("BHNSW32", checked(dimensions * 8)),
+            IndexKind.IvfFlat => new IndexBinaryIVF(checked(dimensions * 8), nlist),
+            IndexKind.QuantizedFlat or IndexKind.DiskAnn or IndexKind.Dynamic => throw UnsupportedIndexKind(indexKind),
+            _ => new IndexBinaryIDMap2<GenericBinaryIndex>(indexKind, checked(dimensions * 8)), // TODO: Note down the requirements like reconstruct?
         },
         _ => new IndexIDMap2<GenericFloatIndex>(IndexFactory.Create<GenericFloatIndex>(distanceFunction, dimensions), takeOwnership: true), // TODO: Note down the requirements like reconstruct?
     };
