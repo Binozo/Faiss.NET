@@ -6,15 +6,16 @@ namespace Faiss.Cpu.Interfaces;
 
 public interface IRangeSearchBinaryIndex : INativeBinaryIndex, IBinaryIndex
 {
-    public void RangeSearch(long count, ReadOnlySpan<byte> queryVectors, byte radius, RangeSearchResult result);
+    public void RangeSearch(long count, ReadOnlySpan<byte> queryVectors, int radius, RangeSearchResult result);
 }
 
 internal static class RangeSearchBinaryIndexImpl
 {
-    public static unsafe void RangeSearch(INativeBinaryIndex index, long count, ReadOnlySpan<byte> queryVectors, byte radius, RangeSearchResult result)
+    public static unsafe void RangeSearch(INativeBinaryIndex index, long count, ReadOnlySpan<byte> queryVectors, int radius, RangeSearchResult result)
     {
         ArgumentNullException.ThrowIfNull(result);
         ArgumentOutOfRangeException.ThrowIfNegative(count);
+        ArgumentOutOfRangeException.ThrowIfNegative(radius);
 
         long queryLength = checked(count * index.CodeSize);
         if (queryVectors.Length < queryLength)
