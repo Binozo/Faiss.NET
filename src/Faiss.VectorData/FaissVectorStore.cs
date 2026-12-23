@@ -14,6 +14,7 @@ public sealed class FaissVectorStore : VectorStore
 {
     private readonly ConcurrentDictionary<string, FaissCollectionState> _collections = new();
     private readonly Lock _createLock = new();
+    private bool _isDisposed;
 
     private readonly FaissVectorStoreOptions? _options;
     internal IEmbeddingGenerator? DefaultEmbeddingGenerator => _options?.EmbeddingGenerator;
@@ -117,7 +118,16 @@ public sealed class FaissVectorStore : VectorStore
     protected override void Dispose(bool disposing)
     {
         if (disposing)
+        {
+            lock (_createLock)
+            {
+                _isDisposed = true;
+            }
+
             foreach (var name in _collections.Keys)
                 RemoveState(name);
+        }
+
+        base.Dispose(disposing);
     }
 }

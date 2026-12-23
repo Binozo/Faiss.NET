@@ -39,6 +39,7 @@ internal abstract class FaissCollectionState : IDisposable
 
     private readonly ReaderWriterLockSlim _lock = new();
     private readonly Lock _writers = new();
+    private volatile bool _isDisposed;
 
     // One bit per id, for deleted vectors that are still in the index.
     private byte[] _deletedBits = [];
@@ -97,7 +98,7 @@ internal abstract class FaissCollectionState : IDisposable
     public Dictionary<object, long> KeyToId { get; } = new();
     public Dictionary<long, StoredRecord> Records { get; } = new();
 
-    public bool IsDisposed { get; private set; }
+    public bool IsDisposed => _isDisposed;
 
     /// <summary>The most recent training of the IVF index.</summary>
     public Task Training { get; private set; } = Task.CompletedTask;
@@ -480,7 +481,7 @@ internal abstract class FaissCollectionState : IDisposable
         EnterWriteLock();
         try
         {
-            IsDisposed = true;
+            _isDisposed = true;
             ClearDeleted();
             _index.Dispose();
 
