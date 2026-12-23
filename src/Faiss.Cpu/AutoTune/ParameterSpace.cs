@@ -118,7 +118,7 @@ public sealed class ParameterSpace : IDisposable
     /// <remarks>
     /// The C API exposes no way to populate a range's values (<c>faiss_ParameterSpace_add_range</c> only
     /// creates the named range), so the result always has zero values. A space containing an empty range
-    /// has no enumerable combinations: use <see cref="SetParameter"/> or the string form of
+    /// has no enumerable combinations: use <see cref="SetParameter(INativeIndex, string, double)"/> or the string form of
     /// <see cref="SetParameters(INativeIndex, string)"/> to configure an index instead.
     /// </remarks>
     public ParameterRange AddRange(string name)
