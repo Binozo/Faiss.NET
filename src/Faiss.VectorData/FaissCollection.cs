@@ -1,17 +1,13 @@
 using System;
 using System.Buffers;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Linq.Expressions;
+using System.Numerics;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
-using Faiss.Cpu.Indexes.Factory;
-using Faiss.Cpu.Indexes.Mapped;
-using Faiss.Cpu.Interfaces;
-using Faiss.Cpu.Search.Parameters;
-using Faiss.Cpu.Selectors;
 using Faiss.Exceptions;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.VectorData;
@@ -27,6 +23,13 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
     private readonly CollectionModel _model;
     private readonly FaissCollectionOptions _options;
     private readonly VectorStoreCollectionMetadata _metadata;
+
+    private readonly string _indexKind;
+    private readonly string _distanceFunction;
+    private readonly Dictionary<string, Type> _dataTypes;
+
+    // The last state that was found to match this definition, so that not every operation has to compare them again
+    private FaissCollectionState? _matchingState;
 
     public override string Name { get; }
 
@@ -44,6 +47,10 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
             ? new FaissModelBuilder().BuildDynamic(options?.Definition ?? throw new ArgumentException("A dynamic collection requires a definition.", nameof(options)), generator)
             : new FaissModelBuilder().Build(typeof(TRecord), typeof(TKey), options?.Definition, generator);
 
+        _indexKind = _model.VectorProperty.IndexKind ?? FaissMapping.DefaultIndexKind;
+        _distanceFunction = FaissMapping.GetDistanceFunction(_model.VectorProperty);
+        _dataTypes = _model.DataProperties.ToDictionary(property => property.StorageName, property => property.Type);
+
         _metadata = new VectorStoreCollectionMetadata
         {
             VectorStoreSystemName = "faiss",
@@ -52,38 +59,18 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
     }
 
     public override Task<bool> CollectionExistsAsync(CancellationToken cancellationToken = default)
-        => Task.FromResult(_store.TryGetState(Name, out _));
+        => _store.CollectionExistsAsync(Name, cancellationToken);
 
     public override Task EnsureCollectionExistsAsync(CancellationToken cancellationToken = default)
     {
-        var vector = _model.VectorProperty;
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromCanceled(cancellationToken);
 
         var state = _store.GetOrAddState(Name, () =>
         {
             try
             {
-                var mappedIndex = FaissMapping.MapIndex(vector);
-
-                if (mappedIndex is IndexIDMap2<GenericFloatIndex> || vector.IndexKind == IndexKind.Hnsw)
-                {
-                    return new AppendOnlyFloatFaissCollectionState(mappedIndex as IIDMappedFloatIndex)
-                    {
-                        IndexKind = vector.IndexKind ?? FaissMapping.DefaultIndexKind,
-                        DistanceFunction = vector.DistanceFunction ?? FaissMapping.DefaultDistanceFunction
-                    };
-                }
-
-                if (vector.DistanceFunction is DistanceFunction.HammingDistance)
-                {
-                    // Binary
-                    throw new NotImplementedException();
-                }
-
-                return new FloatFaissCollectionState(mappedIndex as IIDMappedFloatIndex)
-                {
-                    IndexKind = vector.IndexKind ?? FaissMapping.DefaultIndexKind,
-                    DistanceFunction = vector.DistanceFunction ?? FaissMapping.DefaultDistanceFunction
-                };
+                return FaissCollectionState.Create(_indexKind, _distanceFunction, _model.VectorProperty.Dimensions, _model.KeyProperty.Type, _dataTypes, _options);
             }
             catch (FaissException exception)
             {
@@ -91,17 +78,12 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
             }
         });
 
-        if (state.Index.Dimensions != vector.Dimensions)
-            throw new VectorStoreException($"Collection '{Name}' already exists with {state.Index} dimensions, but this record type declares {vector.Dimensions}.");
-
+        ThrowIfDefinitionsDiffer(state);
         return Task.CompletedTask;
     }
 
     public override Task EnsureCollectionDeletedAsync(CancellationToken cancellationToken = default)
-    {
-        _store.RemoveState(Name);
-        return Task.CompletedTask;
-    }
+        => _store.EnsureCollectionDeletedAsync(Name, cancellationToken);
 
     public override Task UpsertAsync(TRecord record, CancellationToken cancellationToken = default)
         => UpsertAsync([record], cancellationToken);
@@ -109,8 +91,9 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
     public override async Task UpsertAsync(IEnumerable<TRecord> records, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(records);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        var state = GetState();
+        GetState();
 
         foreach (var chunk in records.Chunk(_options.BatchSize))
         {
@@ -140,74 +123,20 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
                 }
             }
 
-            float[][] vectors = await GetVectorsAsync(batch, state, cancellationToken).ConfigureAwait(false);
-            long[] ids = new long[vectors.Length];
-            HashSet<long> toBeDeletedIds = new HashSet<long>();
-            
-            state.Lock.EnterWriteLock();
+            Array[] vectors = await GetVectorsAsync(batch, keys, cancellationToken).ConfigureAwait(false);
+
+            var data = new Dictionary<string, object?>[batch.Length];
+            for (int i = 0; i < batch.Length; i++)
+            {
+                data[i] = new Dictionary<string, object?>(_model.DataProperties.Count);
+                foreach (var property in _model.DataProperties)
+                    data[i][property.StorageName] = CopyIfMutable(property.GetValueAsObject(batch[i]));
+            }
+
+            var state = EnterWriteLock();
             try
             {
-                for (int i = 0; i < batch.Length; i++)
-                {
-                    if (state.KeyToId.TryGetValue(keys[i], out long existingId))
-                    {
-                        toBeDeletedIds.Add(existingId);
-                    }
-                    
-                    long id = state.NextId++;
-                    ids[i] = id;
-                }
-
-                if (toBeDeletedIds.Count > 0)
-                {
-                    if (state is AppendOnlyFloatFaissCollectionState appendOnlyState)
-                    {
-                        appendOnlyState.MarkDeleted(toBeDeletedIds);
-                    }
-                    else if (state.Index is IIDRemovableFloatIndex removableFloatIndex)
-                    {
-                        using var removeSelector = new IDSelectorBatch(toBeDeletedIds.ToArray());
-                        long numRemoved = removableFloatIndex.RemoveIds(removeSelector);
-                        // Throw if numRemoved < toBeDeletedIds.Count? Or just ignore?
-                    }
-                }
-                // TODO: Also support binary
-
-                foreach (var beDeletedId in toBeDeletedIds)
-                {
-                    state.Records.Remove(beDeletedId);
-                }
-                
-                var buffer = ArrayPool<float>.Shared.Rent(vectors.Length * state.Index.Dimensions);
-                try
-                {
-                    for (int i = 0; i < vectors.Length; i++)
-                        Array.Copy(vectors[i], 0, buffer, i * state.Index.Dimensions, state.Index.Dimensions);
-                    
-                    if (state.Index is IIDMappedFloatIndex mappedFloatIndex)
-                        mappedFloatIndex.Add(vectors.Length, buffer, ids);
-                    else
-                        throw new NotSupportedException(); // TODO: Also support binary
-                }
-                finally
-                {
-                    ArrayPool<float>.Shared.Return(buffer);
-                }
-                
-                
-                for (int i = 0; i < batch.Length; i++)
-                {
-                    TRecord record = batch[i];
-                    object key = keys[i];
-
-                    long id = ids[i];
-                    state.KeyToId[key] = id;
-
-                    var data = new Dictionary<string, object?>();
-                    foreach (var property in _model.DataProperties)
-                        data[property.StorageName] = property.GetValueAsObject(record);
-                    state.Records[id] = new StoredRecord { Key = key, Data = data };
-                }
+                state.Upsert(keys, vectors, data);
             }
             catch (FaissException exception)
             {
@@ -215,20 +144,20 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
             }
             finally
             {
-                state.Lock.ExitWriteLock();
+                state.ExitWriteLock();
             }
         }
     }
 
-    private async Task<float[][]> GetVectorsAsync(IReadOnlyList<TRecord> records, FaissCollectionState state, CancellationToken cancellationToken)
+    private async Task<Array[]> GetVectorsAsync(TRecord[] records, object[] keys, CancellationToken cancellationToken)
     {
         var vectorProperty = _model.VectorProperty;
-        var vectors = new float[records.Count][];
+        var vectors = new Array[records.Length];
 
-        if (!NeedsGeneration(vectorProperty))
+        if (!_model.EmbeddingGenerationRequired)
         {
-            for (int i = 0; i < records.Count; i++)
-                vectors[i] = ToFaissVector(_model.VectorProperty.GetValueAsObject(records[i]), state);
+            for (int i = 0; i < records.Length; i++)
+                vectors[i] = ToFaissVector(vectorProperty.GetValueAsObject(records[i]), keys[i]);
             return vectors;
         }
 
@@ -236,14 +165,12 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
             .GenerateEmbeddingsAsync(records.Select(record => vectorProperty.GetValueAsObject(record)), cancellationToken)
             .ConfigureAwait(false);
 
-        for (int i = 0; i < records.Count; i++)
-            vectors[i] = ToFaissVector(embeddings[i], state);
+        for (int i = 0; i < records.Length; i++)
+            vectors[i] = ToFaissVector(embeddings[i], keys[i]);
 
         return vectors;
     }
 
-    private static bool NeedsGeneration(VectorPropertyModel vectorProperty)
-        => vectorProperty.Type != vectorProperty.EmbeddingType;
     public override Task DeleteAsync(TKey key, CancellationToken cancellationToken = default)
         => DeleteAsync([key], cancellationToken);
 
@@ -251,36 +178,15 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
     {
         ArgumentNullException.ThrowIfNull(keys);
 
-        var state = GetState();
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromCanceled(cancellationToken);
 
-        state.Lock.EnterWriteLock();
+        object[] keysToDelete = keys.Select(key => (object)key).ToArray();
+
+        var state = EnterWriteLock();
         try
         {
-            List<long> ids = new();
-            foreach (TKey key in keys)
-            {
-                if (state.KeyToId.Remove(key, out long id))
-                    ids.Add(id);
-            }
-
-            if (ids.Count > 0)
-            {
-                foreach (long id in ids)
-                    state.Records.Remove(id);
-
-                if (state is AppendOnlyFloatFaissCollectionState appendOnlyFloatFaissCollectionState)
-                {
-                    appendOnlyFloatFaissCollectionState.MarkDeleted(ids);
-                }
-                else
-                {
-                    using var selector = new IDSelectorBatch(CollectionsMarshal.AsSpan(ids));
-                    if(state.Index is IIDRemovableFloatIndex index)
-                        index.RemoveIds(selector);
-                    else
-                        throw new NotSupportedException("Cannot remove ids from index");
-                }
-            }
+            state.Delete(keysToDelete);
         }
         catch (FaissException exception)
         {
@@ -288,7 +194,7 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
         }
         finally
         {
-            state.Lock.ExitWriteLock();
+            state.ExitWriteLock();
         }
 
         return Task.CompletedTask;
@@ -296,84 +202,68 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
 
     public override async IAsyncEnumerable<VectorSearchResult<TRecord>> SearchAsync<TInput>(TInput searchValue, int top, VectorSearchOptions<TRecord>? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(searchValue);
         ArgumentOutOfRangeException.ThrowIfLessThan(top, 1);
-
-        var state = GetState();
+        cancellationToken.ThrowIfCancellationRequested();
 
         options ??= new();
-        _ = _model.GetVectorPropertyOrSingle(options);
+        ThrowIfVectorsUnavailable(options.IncludeVectors);
 
-        Func<TRecord, bool>? predicate = options.Filter?.Compile();
+        var vectorProperty = _model.GetVectorPropertyOrSingle(options);
+
+        Func<TRecord, bool>? predicate = options.Filter is null ? null : CompileFilter(options.Filter);
         object queryVector = searchValue;
-        
-        if (searchValue is not (ReadOnlyMemory<float> or float[] or Embedding<float>))
-        {
-            var vectorProperty = _model.GetVectorPropertyOrSingle(options);
 
+        if (!IsVector(searchValue))
+        {
             if (vectorProperty.EmbeddingGenerationDispatcher is null)
-                throw new NotSupportedException($"Cannot search with a value of type '{typeof(TInput).Name}': no embedding generator is configured. Pass a float vector, or configure an IEmbeddingGenerator.");
+                throw new NotSupportedException(VectorDataStrings.InvalidSearchInputAndNoEmbeddingGeneratorWasConfigured(searchValue.GetType(), FaissModelBuilder.SupportedVectorTypes));
 
             queryVector = await vectorProperty.GenerateEmbeddingAsync(searchValue, cancellationToken).ConfigureAwait(false);
         }
 
-        float[] query = ToFaissVector(queryVector, state);
+        Array query = ToFaissVector(queryVector);
 
-        bool higherIsBetter = state.DistanceFunction is DistanceFunction.CosineSimilarity or DistanceFunction.DotProductSimilarity;
+        List<VectorSearchResult<TRecord>> result = new();
 
-        List<VectorSearchResult<TRecord>> result = new(capacity: top);
-        
-        state.Lock.EnterReadLock();
+        var state = EnterReadLock();
         try
         {
+            bool higherIsBetter = state.DistanceFunction is DistanceFunction.CosineSimilarity or DistanceFunction.DotProductSimilarity;
             HashSet<long>? allowedIds = null;
             if (predicate is not null)
             {
                 allowedIds = new HashSet<long>();
-                foreach (long id in state.Records.Keys)
+                foreach (var (id, stored) in state.Records)
                 {
-                    if(predicate(ToRecord(state, id, includeVectors: false)))
+                    if (predicate(GetFilterRecord(state, id, stored)))
                         allowedIds.Add(id);
                 }
             }
-            
-            int count = top + options.Skip;
-            List<(long, float)> hits = new(top); // Label, Distance/Score
 
-            if (state.Index is IParamsFloatSearchIndex paramsFloatSearchIndex)
+            int count = (int)Math.Min((long)top + options.Skip, allowedIds?.Count ?? state.Records.Count);
+
+            float[] distances = ArrayPool<float>.Shared.Rent(count);
+            long[] labels = ArrayPool<long>.Shared.Rent(count);
+            try
             {
-                Span<float> distances = stackalloc float[count];
-                Span<long> labels = stackalloc long[count];
+                int found = state.Search(query, allowedIds, _options, distances.AsSpan(0, count), labels.AsSpan(0, count));
 
-                if (allowedIds is not null)
-                {
-                    using var allowedBatch = new IDSelectorBatch(allowedIds.ToArray());
-                    using var searchParameters = new SearchParameters(allowedBatch);
-                    paramsFloatSearchIndex.SearchWithParams(1, query, count, searchParameters, distances, labels);
-                }
-                else if (state is AppendOnlyFloatFaissCollectionState { ExcludeDeletedParameters: { } excludeDeleted })
-                    paramsFloatSearchIndex.SearchWithParams(1, query, count, excludeDeleted, distances, labels);
-                else
-                    paramsFloatSearchIndex.Search(1, query, count, distances, labels);
-
-                int skipped = 0;
-                for (int i = 0; i < labels.Length && hits.Count < top; i++)
+                for (int i = options.Skip; i < found; i++)
                 {
                     float score = FaissMapping.PreProcessIndexSearchResult(state.DistanceFunction, distances[i]);
-                    if(labels[i] == -1 || !state.Records.ContainsKey(labels[i]))
-                        continue;
-                    if(options.ScoreThreshold is not null && (higherIsBetter ? score < options.ScoreThreshold : score > options.ScoreThreshold))
-                        continue;
-                    if (skipped++ < options.Skip)
-                        continue;
 
-                    hits.Add((labels[i], score));
+                    if (options.ScoreThreshold is not null && (higherIsBetter ? score < options.ScoreThreshold : score > options.ScoreThreshold))
+                        break; // As results are sorted, nothing after this one will pass either
+
+                    result.Add(new VectorSearchResult<TRecord>(ToRecord(state, labels[i], options.IncludeVectors), score));
                 }
             }
-            else
-                throw new NotSupportedException(); // TODO: Add binary support
-
-            foreach (var hit in hits)
-                result.Add(new VectorSearchResult<TRecord>(ToRecord(state, hit.Item1, options.IncludeVectors), hit.Item2));
+            finally
+            {
+                ArrayPool<float>.Shared.Return(distances);
+                ArrayPool<long>.Shared.Return(labels);
+            }
         }
         catch (FaissException exception)
         {
@@ -381,7 +271,7 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
         }
         finally
         {
-            state.Lock.ExitReadLock();
+            state.ExitReadLock();
         }
 
         foreach (var vectorSearchResult in result)
@@ -390,9 +280,12 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
 
     public override Task<TRecord?> GetAsync(TKey key, RecordRetrievalOptions? options = null, CancellationToken cancellationToken = default)
     {
-        var state = GetState();
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromCanceled<TRecord?>(cancellationToken);
 
-        state.Lock.EnterReadLock();
+        ThrowIfVectorsUnavailable(options?.IncludeVectors ?? false);
+
+        var state = EnterReadLock();
         try
         {
             TRecord? record = state.KeyToId.TryGetValue(key, out long id)
@@ -407,26 +300,27 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
         }
         finally
         {
-            state.Lock.ExitReadLock();
+            state.ExitReadLock();
         }
     }
     public override async IAsyncEnumerable<TRecord> GetAsync(Expression<Func<TRecord, bool>> filter, int top, FilteredRecordRetrievalOptions<TRecord>? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(filter);
         ArgumentOutOfRangeException.ThrowIfLessThan(top, 1);
+        cancellationToken.ThrowIfCancellationRequested();
 
         options ??= new();
-        var state = GetState();
+        ThrowIfVectorsUnavailable(options.IncludeVectors);
 
-        Func<TRecord, bool> predicate = filter.Compile();
+        Func<TRecord, bool> predicate = CompileFilter(filter);
 
         List<TRecord> results;
-        
-        state.Lock.EnterReadLock();
+
+        var state = EnterReadLock();
         try
         {
-            IEnumerable<(long Id, TRecord Record)> matches = state.Records.Keys
-                .Select(id => (Id: id, Record: ToRecord(state, id, includeVectors: false)))
+            IEnumerable<(long Id, TRecord Record)> matches = state.Records
+                .Select(entry => (Id: entry.Key, Record: GetFilterRecord(state, entry.Key, entry.Value)))
                 .Where(match => predicate(match.Record));
 
             if (options.OrderBy is not null)
@@ -454,7 +348,7 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
             results = matches
                 .Skip(options.Skip)
                 .Take(top)
-                .Select(match => options.IncludeVectors ? ToRecord(state, match.Id, includeVectors: true) : match.Record)
+                .Select(match => ToRecord(state, match.Id, options.IncludeVectors))
                 .ToList();
         }
         catch (FaissException exception)
@@ -463,17 +357,110 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
         }
         finally
         {
-            state.Lock.ExitReadLock();
+            state.ExitReadLock();
         }
 
         foreach (var result in results)
             yield return result;
     }
 
+    /// <summary>Completes when no IVF training is running anymore.</summary>
+    internal Task Training => _store.TryGetState(Name, out var state) ? state.Training : Task.CompletedTask;
+
     private FaissCollectionState GetState()
-        => _store.TryGetState(Name, out var state)
-            ? state
-            : throw new VectorStoreException($"Collection '{Name}' does not exist. Call EnsureCollectionExistsAsync first.");
+    {
+        if (!_store.TryGetState(Name, out var state))
+            throw new VectorStoreException($"Collection '{Name}' does not exist. Call EnsureCollectionExistsAsync first.");
+
+        ThrowIfDefinitionsDiffer(state);
+        return state;
+    }
+
+    private FaissCollectionState EnterReadLock()
+    {
+        while (true)
+        {
+            var state = GetState();
+            state.EnterReadLock();
+
+            if (!state.IsDisposed)
+                return state;
+
+            state.ExitReadLock();
+        }
+    }
+
+    private FaissCollectionState EnterWriteLock()
+    {
+        while (true)
+        {
+            var state = GetState();
+            state.EnterWriteLock();
+
+            if (!state.IsDisposed)
+                return state;
+
+            state.ExitWriteLock();
+        }
+    }
+
+    private void ThrowIfDefinitionsDiffer(FaissCollectionState state)
+    {
+        if (ReferenceEquals(state, _matchingState))
+            return;
+
+        var vector = _model.VectorProperty;
+
+        if (state.Dimensions != vector.Dimensions)
+            throw new VectorStoreException($"Collection '{Name}' already exists with {state.Dimensions} dimensions, but this record type declares {vector.Dimensions}.");
+
+        if (state is BinaryFaissCollectionState != FaissMapping.IsBinary(vector.EmbeddingType))
+            throw new VectorStoreException($"Collection '{Name}' already exists with distance function '{state.DistanceFunction}', which cannot be used with vectors of type '{vector.EmbeddingType.Name}'.");
+
+        if (state.IndexKind != _indexKind || state.DistanceFunction != _distanceFunction)
+            throw new VectorStoreException($"Collection '{Name}' already exists with index kind '{state.IndexKind}' and distance function '{state.DistanceFunction}', but this record type declares '{_indexKind}' and '{_distanceFunction}'.");
+
+        if (state.KeyType != _model.KeyProperty.Type)
+            throw new VectorStoreException($"Collection '{Name}' already exists with keys of type '{state.KeyType}', but this record type declares '{_model.KeyProperty.Type}'.");
+
+        foreach (string name in state.DataTypes.Keys.Union(_dataTypes.Keys))
+        {
+            Type? existing = state.DataTypes.GetValueOrDefault(name);
+            Type? declared = _dataTypes.GetValueOrDefault(name);
+            if (existing != declared)
+                throw new VectorStoreException($"Collection '{Name}' already exists with {Describe(existing)} data property '{name}', but this record type declares {Describe(declared)}.");
+        }
+
+        _matchingState = state;
+
+        static string Describe(Type? type) => type is null ? "no" : $"a '{type}'";
+    }
+
+    private void ThrowIfVectorsUnavailable(bool includeVectors)
+    {
+        if (includeVectors && _model.EmbeddingGenerationRequired)
+            throw new NotSupportedException(VectorDataStrings.IncludeVectorsNotSupportedWithEmbeddingGeneration);
+    }
+
+    private static Func<TRecord, bool> CompileFilter(Expression<Func<TRecord, bool>> filter)
+    {
+        Func<TRecord, bool> predicate = ((Expression<Func<TRecord, bool>>)new ListEqualityVisitor().Visit(filter)).Compile();
+
+        if (typeof(TRecord) != typeof(Dictionary<string, object?>))
+            return predicate;
+
+        return record =>
+        {
+            try
+            {
+                return predicate(record);
+            }
+            catch (KeyNotFoundException exception)
+            {
+                throw new InvalidOperationException("The filter uses a property which is not part of the collection definition.", exception);
+            }
+        };
+    }
 
     private object GetOrGenerateKey(TRecord record)
     {
@@ -491,21 +478,78 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
         return key ?? throw new ArgumentException("The record's key must not be null.");
     }
 
-    private static float[] ToFaissVector(object? value, FaissCollectionState state)
+    private bool IsVector(object value) => FaissMapping.IsBinary(_model.VectorProperty.EmbeddingType)
+        ? value is ReadOnlyMemory<byte> or byte[] or Embedding<byte>
+        : value is ReadOnlyMemory<float> or float[] or Embedding<float>;
+
+    /// <param name="key">The key of the record the vector belongs to, or null for a search. Only used for error messages.</param>
+    /// <returns>A copy of the vector, either as float[] or byte[].</returns>
+    private Array ToFaissVector(object? value, object? key = null)
     {
-        ReadOnlyMemory<float> memory = value switch
+        if (value is null)
+            throw new ArgumentException($"The vector{OfRecord()} must not be null.");
+
+        if (!IsVector(value))
+            throw new NotSupportedException($"Unsupported vector type '{value.GetType().Name}'{OfRecord()} for a collection with {_model.VectorProperty.EmbeddingType.Name} vectors.");
+
+        Array vector = value switch
         {
-            ReadOnlyMemory<float> m => m,
-            float[] a => a,
-            Embedding<float> e => e.Vector,
-            null => throw new ArgumentException("The vector must not be null."),
-            _ => throw new NotSupportedException($"Unsupported vector type '{value.GetType().Name}'. Pass a float vector."),
+            ReadOnlyMemory<float> m => m.ToArray(),
+            float[] a => a.AsSpan().ToArray(),
+            Embedding<float> e => e.Vector.ToArray(),
+            ReadOnlyMemory<byte> m => m.ToArray(),
+            byte[] a => a.AsSpan().ToArray(),
+            Embedding<byte> e => e.Vector.ToArray(),
+            _ => throw new UnreachableException(),
         };
 
-        if (memory.Length != state.Index.Dimensions)
-            throw new ArgumentException($"Expected a vector with {state.Index.Dimensions} dimensions, got {memory.Length}.");
+        if (vector.Length != _model.VectorProperty.Dimensions)
+            throw new ArgumentException($"Expected a vector with {_model.VectorProperty.Dimensions} dimensions, got {vector.Length}{OfRecord()}.{(vector is byte[] ? " For byte vectors, one dimension is one byte and not one bit." : "")}");
 
-        return memory.ToArray();
+        // Such a vector is never found, and it makes the training of an IVF index fail
+        if (vector is float[] floats && !IsFinite(floats))
+            throw new ArgumentException($"The vector{OfRecord()} must not contain NaN or infinity.");
+
+        return vector;
+
+        string OfRecord() => key is null ? "" : $" of the record with key '{key}'";
+    }
+
+    private static bool IsFinite(ReadOnlySpan<float> vector)
+    {
+        // Zero times any number is zero, but NaN for NaN and infinity. NaN then stays in the sum.
+        var sums = Vector<float>.Zero;
+        int i = 0;
+        for (; i <= vector.Length - Vector<float>.Count; i += Vector<float>.Count)
+            sums += new Vector<float>(vector[i..]) * 0f;
+
+        float sum = Vector.Sum(sums);
+        for (; i < vector.Length; i++)
+            sum += vector[i] * 0f;
+
+        return sum == 0f;
+    }
+
+    /// <summary>Keeps later changes to a list outside the store from changing the stored record and the other way around.</summary>
+    private static object? CopyIfMutable(object? value) => value switch
+    {
+        string[] array => array.Clone(),
+        List<string> list => new List<string>(list),
+        _ => value,
+    };
+
+    /// <summary>
+    /// The record without its vector, only for filtering and sorting. It is shared between searches, so callers must never get to see it.
+    /// Searches may build it at the same time, in which case any of the equal records is kept.
+    /// </summary>
+    private TRecord GetFilterRecord(FaissCollectionState state, long id, StoredRecord stored)
+    {
+        if (stored.FilterRecord is TRecord existing)
+            return existing;
+
+        TRecord record = ToRecord(state, id, includeVectors: false);
+        stored.FilterRecord = record;
+        return record;
     }
 
     private TRecord ToRecord(FaissCollectionState state, long id, bool includeVectors)
@@ -517,27 +561,21 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
 
         foreach (var property in _model.DataProperties)
             if (stored.Data.TryGetValue(property.StorageName, out object? value))
-                property.SetValueAsObject(record, value);
+                property.SetValueAsObject(record, CopyIfMutable(value));
 
         if (includeVectors)
         {
             var vectorProperty = _model.VectorProperty;
-
-            if (NeedsGeneration(vectorProperty))
-                throw new NotSupportedException("IncludeVectors is not supported when the vector property holds the embedding input (e.g. a string).");
-
-            float[] vector;
-            if (state.Index is IReconstructFloatIndex index)
-                vector = index.Reconstruct(id);
-            else
-                throw new NotSupportedException();
-
             Type type = Nullable.GetUnderlyingType(vectorProperty.Type) ?? vectorProperty.Type;
 
-            object value =
-                type == typeof(float[]) ? vector :
-                type == typeof(Embedding<float>) ? new Embedding<float>(vector) :
-                new ReadOnlyMemory<float>(vector);
+            object value = state.GetVector(id) switch
+            {
+                float[] vector when type == typeof(ReadOnlyMemory<float>) => new ReadOnlyMemory<float>(vector),
+                float[] vector when type == typeof(Embedding<float>) => new Embedding<float>(vector),
+                byte[] vector when type == typeof(ReadOnlyMemory<byte>) => new ReadOnlyMemory<byte>(vector),
+                byte[] vector when type == typeof(Embedding<byte>) => new Embedding<byte>(vector),
+                var vector => vector,
+            };
 
             vectorProperty.SetValueAsObject(record, value);
         }
