@@ -68,6 +68,7 @@ internal abstract class FaissCollectionState : IDisposable
 
     // Only used for IVF. There are no lists until the first training is done.
     private readonly int _trainingThreshold;
+    private readonly Action? _onBeforeTraining;
     private readonly Action? _onIndexTrained;
     private long _nextTrainingCount;
     private long _nextCleanupCount;
@@ -83,6 +84,7 @@ internal abstract class FaissCollectionState : IDisposable
         _trainingThreshold = options.IvfTrainingThreshold;
         _nextTrainingCount = _trainingThreshold;
         _nextCleanupCount = _trainingThreshold;
+        _onBeforeTraining = options.OnBeforeTraining;
         _onIndexTrained = options.OnIndexTrained;
 
         _index = FaissMapping.MapIndex(distanceFunction, indexKind, dimensions);
@@ -418,6 +420,8 @@ internal abstract class FaissCollectionState : IDisposable
         int sampleSize = (int)Math.Min(Math.Min((long)nlist * TrainingVectorsPerList, Array.MaxLength / Dimensions), sample.Length);
 
         Array buffer = CreateBuffer(sampleSize * Dimensions);
+        _onBeforeTraining?.Invoke();
+
         int count = 0;
         foreach (long[] chunk in sample.Take(sampleSize).Chunk(CopyBatchSize))
             foreach (Array vector in ReadVectors(chunk).Vectors)

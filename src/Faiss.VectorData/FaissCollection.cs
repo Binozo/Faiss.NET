@@ -324,6 +324,45 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
             state.ExitReadLock();
         }
     }
+
+    public override async IAsyncEnumerable<TRecord> GetAsync(IEnumerable<TKey> keys, RecordRetrievalOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        bool includeVectors = options?.IncludeVectors ?? false;
+        ThrowIfVectorsUnavailable(includeVectors);
+
+        TKey[] keyArray = keys.Select(key =>
+        {
+            ArgumentNullException.ThrowIfNull(key, nameof(keys));
+            return key;
+        }).ToArray();
+
+        List<TRecord> results = new(keyArray.Length);
+
+        var state = EnterReadLock();
+        try
+        {
+            foreach (TKey key in keyArray)
+            {
+                if (state.KeyToId.TryGetValue(key, out long id))
+                    results.Add(ToRecord(state, id, includeVectors));
+            }
+        }
+        catch (FaissException exception)
+        {
+            throw Wrap(exception, "Get");
+        }
+        finally
+        {
+            state.ExitReadLock();
+        }
+
+        foreach (TRecord record in results)
+            yield return record;
+    }
+
     public override async IAsyncEnumerable<TRecord> GetAsync(Expression<Func<TRecord, bool>> filter, int top, FilteredRecordRetrievalOptions<TRecord>? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(filter);

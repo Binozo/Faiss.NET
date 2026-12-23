@@ -48,6 +48,9 @@ public sealed class FaissCollectionOptions : VectorStoreCollectionOptions
     /// <summary>Number of records from which on an IVF index is worth it. Below, comparing all vectors is just as fast and exact.</summary>
     internal int IvfTrainingThreshold { get; set; } = 10_000;
 
+    /// <summary>Lets tests act right before IVF training reads vectors for sampling.</summary>
+    internal Action? OnBeforeTraining { get; set; }
+
     /// <summary>Lets tests act right before a newly trained index replaces the previous one.</summary>
     internal Action? OnIndexTrained { get; set; }
 
