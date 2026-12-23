@@ -39,10 +39,10 @@ public static class FaissServiceCollectionExtensions
         services.Add(new ServiceDescriptor(typeof(FaissCollection<TKey, TRecord>), serviceId, (provider, _) =>
         {
             var store = provider.GetRequiredKeyedService<FaissVectorStore>(serviceId);
-            return new FaissCollection<TKey, TRecord>(store, name, options ?? new FaissCollectionOptions
-            {
-                EmbeddingGenerator = provider.GetService<IEmbeddingGenerator>(),
-            });
+            FaissCollectionOptions resolved = options?.Clone() ?? new FaissCollectionOptions();
+            resolved.EmbeddingGenerator ??= store.DefaultEmbeddingGenerator ?? provider.GetService<IEmbeddingGenerator>();
+
+            return new FaissCollection<TKey, TRecord>(store, name, resolved);
         }, lifetime));
 
         services.Add(new ServiceDescriptor(typeof(VectorStoreCollection<TKey, TRecord>), serviceId, (provider, _) => provider.GetRequiredKeyedService<FaissCollection<TKey, TRecord>>(serviceId), lifetime));
