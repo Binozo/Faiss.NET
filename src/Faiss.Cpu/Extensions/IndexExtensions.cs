@@ -299,6 +299,13 @@ public static class IndexExtensions
         using var space = new AutoTune.ParameterSpace();
         space.SetParameter(index, name, value);
     }
+    
+    /// <inheritdoc cref="SetParameter(INativeIndex, string, double)"/>
+    public static void SetParameter(this INativeBinaryIndex index, string name, double value)
+    {
+        using var space = new AutoTune.ParameterSpace();
+        space.SetParameter(index, name, value);
+    }
 
     /// <summary>
     /// Trains the index using a representative sample of your dataset.

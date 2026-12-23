@@ -65,6 +65,14 @@ public sealed class ParameterSpace : IDisposable
         );
     }
 
+    /// <inheritdoc cref="SetParameter(INativeIndex, string, double)"/>
+    public void SetParameter(INativeBinaryIndex index, string name, double value)
+    {
+        FaissErrorHandler.ThrowIfError(
+            Native.faiss_ParameterSpace_set_index_parameter_binary(_handle, index.Handle, name, value)
+        );
+    }
+
     /// <summary>
     /// Applies a parameter combination by index number.
     /// </summary>
