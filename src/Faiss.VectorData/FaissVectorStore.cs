@@ -51,11 +51,14 @@ public sealed class FaissVectorStore : VectorStore
     }
 
     public override Task<bool> CollectionExistsAsync(string name, CancellationToken cancellationToken = default)
-        => Task.FromResult(_collections.ContainsKey(name));
+        => cancellationToken.IsCancellationRequested
+            ? Task.FromCanceled<bool>(cancellationToken)
+            : Task.FromResult(_collections.ContainsKey(name));
 
     public override async IAsyncEnumerable<string> ListCollectionNamesAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         await Task.CompletedTask;
+        cancellationToken.ThrowIfCancellationRequested();
 
         foreach (var name in _collections.Keys)
             yield return name;
@@ -63,6 +66,9 @@ public sealed class FaissVectorStore : VectorStore
 
     public override Task EnsureCollectionDeletedAsync(string name, CancellationToken cancellationToken = default)
     {
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromCanceled(cancellationToken);
+
         RemoveState(name);
         return Task.CompletedTask;
     }
