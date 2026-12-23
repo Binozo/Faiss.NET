@@ -20,7 +20,7 @@ public interface ICodeFloatIndex : INativeIndex, IFloatIndex
     /// </summary>
     /// <param name="count">The number of vectors to encode.</param>
     /// <param name="vectors">
-    /// The input vectors. Length must be at least <paramref name="count"/> * <see cref="Dimensions"/>.
+    /// The input vectors. Length must be at least <paramref name="count"/> * <see cref="global::Faiss.Interfaces.IIndex.Dimensions"/>.
     /// </param>
     /// <param name="outputBytes">
     /// The output buffer for encoded bytes. Length must be at least <paramref name="count"/> * <see cref="GetStandaloneCodeSize"/>.
@@ -42,7 +42,7 @@ public interface ICodeFloatIndex : INativeIndex, IFloatIndex
     /// The encoded bytes. Length must be at least <paramref name="count"/> * <see cref="GetStandaloneCodeSize"/>.
     /// </param>
     /// <param name="outputVectors">
-    /// The output buffer for decoded vectors. Length must be at least <paramref name="count"/> * <see cref="Dimensions"/>.
+    /// The output buffer for decoded vectors. Length must be at least <paramref name="count"/> * <see cref="global::Faiss.Interfaces.IIndex.Dimensions"/>.
     /// </param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// Thrown when <paramref name="count"/> is negative.
