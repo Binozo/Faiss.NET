@@ -212,6 +212,24 @@ public class RangeSearchContractTests
     }
 
     [Fact]
+    public void RangeSearch_Binary_AcceptsRadiusAbove255()
+    {
+        const int bits = 512;
+
+        using var index = new IndexBinaryFlat(bits);
+        var vectors = new byte[2 * bits / 8];
+        vectors.AsSpan(0, 300 / 8).Fill(0xFF); // 296 bits
+        vectors.AsSpan(bits / 8).Fill(0xFF);    // 512 bits
+        index.Add(2, vectors);
+
+        using var result = new RangeSearchResult(1);
+        index.RangeSearch(1, new byte[bits / 8], 297, result);
+
+        Assert.Equal([0L], result.GetQueryResult(0).Labels.ToArray());
+        Assert.Throws<ArgumentOutOfRangeException>(() => index.RangeSearch(1, new byte[bits / 8], -1, result));
+    }
+
+    [Fact]
     public void GetQueryResult_OutOfRange_Throws()
     {
         using var result = new RangeSearchResult(2);
