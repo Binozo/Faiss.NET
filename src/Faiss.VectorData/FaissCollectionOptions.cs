@@ -50,4 +50,16 @@ public sealed class FaissCollectionOptions : VectorStoreCollectionOptions
 
     /// <summary>Lets tests act right before a newly trained index replaces the previous one.</summary>
     internal Action? OnIndexTrained { get; set; }
+
+    internal FaissCollectionOptions Clone() => new()
+    {
+        Definition = Definition,
+        EmbeddingGenerator = EmbeddingGenerator,
+        BatchSize = BatchSize,
+        HnswEfSearch = HnswEfSearch,
+        IvfSearchRatio = IvfSearchRatio,
+        IvfTrainingThreshold = IvfTrainingThreshold,
+        OnBeforeTraining = OnBeforeTraining,
+        OnIndexTrained = OnIndexTrained,
+    };
 }

@@ -55,6 +55,7 @@ internal abstract class FaissCollectionState : IDisposable
     private readonly ReaderWriterLockSlim _lock = new();
     private readonly Lock _writers = new();
     private volatile bool _isDisposed;
+    private volatile Task _training = Task.CompletedTask;
 
     // One bit per id, for deleted vectors that are still in the index.
     private byte[] _deletedBits = [];
@@ -63,6 +64,7 @@ internal abstract class FaissCollectionState : IDisposable
     private IDSelectorNot? _notDeleted;
 
     private IIndex _index;
+    private readonly bool _isHnsw;
 
     // Only used for IVF. There are no lists until the first training is done.
     private readonly int _trainingThreshold;
@@ -84,6 +86,13 @@ internal abstract class FaissCollectionState : IDisposable
         _onIndexTrained = options.OnIndexTrained;
 
         _index = FaissMapping.MapIndex(distanceFunction, indexKind, dimensions);
+        _isHnsw = indexKind == Microsoft.Extensions.VectorData.IndexKind.Hnsw
+            || indexKind.StartsWith("BHNSW", StringComparison.Ordinal)
+            || (FaissMapping.IsCustomIndex(distanceFunction, indexKind)
+                && _index is IndexIDMap2<GenericFloatIndex> mapped
+                && mapped.SubIndex.GetFactoryDescription() is { } description
+                && description.StartsWith("HNSW", StringComparison.Ordinal)
+                && !description.Contains("Refine(", StringComparison.Ordinal));
 
         if (IsIvf)
         {
@@ -116,11 +125,11 @@ internal abstract class FaissCollectionState : IDisposable
     public bool IsDisposed => _isDisposed;
 
     /// <summary>The most recent training of the IVF index.</summary>
-    public Task Training { get; private set; } = Task.CompletedTask;
+    public Task Training => _training;
 
     private long _nextId;
 
-    private bool IsHnsw => IndexKind == Microsoft.Extensions.VectorData.IndexKind.Hnsw || IndexKind.StartsWith("BHNSW", StringComparison.Ordinal); // TODO: I am thinking about to add constants to every index that describe the factory description
+    private bool IsHnsw => _isHnsw;
     private bool IsIvf => IndexKind == Microsoft.Extensions.VectorData.IndexKind.IvfFlat;
     protected bool IsTrainedIvf => _nlist > 0;
 
@@ -266,8 +275,18 @@ internal abstract class FaissCollectionState : IDisposable
 
     private int SearchExact(Array query, IReadOnlyCollection<long> ids, Span<float> distances, Span<long> labels)
     {
-        using IIndex index = FaissMapping.MapIndex(DistanceFunction, Microsoft.Extensions.VectorData.IndexKind.Flat, Dimensions);
-        foreach (long[] chunk in ids.Chunk(1024))
+        string exactDistance = FaissMapping.IsCustomIndex(DistanceFunction, IndexKind) && this is FloatFaissCollectionState
+            ? ((IFloatIndex)_index).Metric switch
+            {
+                MetricType.InnerProduct => Microsoft.Extensions.VectorData.DistanceFunction.DotProductSimilarity,
+                MetricType.L1 => Microsoft.Extensions.VectorData.DistanceFunction.ManhattanDistance,
+                _ => Microsoft.Extensions.VectorData.DistanceFunction.EuclideanSquaredDistance,
+            }
+            : DistanceFunction;
+
+        using IIndex index = FaissMapping.MapIndex(exactDistance, Microsoft.Extensions.VectorData.IndexKind.Flat, Dimensions);
+        int chunkSize = Math.Min(1024, CopyBatchSize);
+        foreach (long[] chunk in ids.Chunk(chunkSize))
             Add(index, Array.ConvertAll(chunk, ReadVector), chunk);
 
         Search(index, query, null, distances, labels);
@@ -282,7 +301,7 @@ internal abstract class FaissCollectionState : IDisposable
             return;
 
         _isTraining = true;
-        Training = Task.Factory.StartNew(TrainWhileNeeded, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        _training = Task.Factory.StartNew(TrainWhileNeeded, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
 
     /// <summary>

@@ -40,13 +40,13 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
         _store = store;
-        _options = options ?? new FaissCollectionOptions();
+        _options = options?.Clone() ?? new FaissCollectionOptions();
         Name = name;
 
-        IEmbeddingGenerator? generator = options?.Definition?.EmbeddingGenerator ?? options?.EmbeddingGenerator ?? store.DefaultEmbeddingGenerator;
+        IEmbeddingGenerator? generator = _options.Definition?.EmbeddingGenerator ?? _options.EmbeddingGenerator ?? store.DefaultEmbeddingGenerator;
         _model = typeof(TRecord) == typeof(Dictionary<string, object?>)
-            ? new FaissModelBuilder().BuildDynamic(options?.Definition ?? throw new ArgumentException("A dynamic collection requires a definition.", nameof(options)), generator)
-            : new FaissModelBuilder().Build(typeof(TRecord), typeof(TKey), options?.Definition, generator);
+            ? new FaissModelBuilder().BuildDynamic(_options.Definition ?? throw new ArgumentException("A dynamic collection requires a definition.", nameof(options)), generator)
+            : new FaissModelBuilder().Build(typeof(TRecord), typeof(TKey), _options.Definition, generator);
 
         _indexKind = _model.VectorProperty.IndexKind ?? FaissMapping.DefaultIndexKind;
         _distanceFunction = FaissMapping.GetDistanceFunction(_model.VectorProperty);
@@ -334,6 +334,11 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
         ThrowIfVectorsUnavailable(options.IncludeVectors);
 
         Func<TRecord, bool> predicate = CompileFilter(filter);
+        (Func<TRecord, object?> Selector, bool Ascending)[]? orderBy = options.OrderBy is null
+            ? null
+            : options.OrderBy(new()).Values
+                .Select(sort => (sort.PropertySelector.Compile(), sort.Ascending))
+                .ToArray();
 
         List<TRecord> results;
 
@@ -348,11 +353,9 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
             {
                 IOrderedEnumerable<(long Id, TRecord Record)>? ordered = null;
 
-                foreach (var sort in options.OrderBy(new()).Values)
+                foreach (var (selector, ascending) in orderBy)
                 {
-                    Func<TRecord, object?> selector = sort.PropertySelector.Compile();
-
-                    ordered = (ordered, sort.Ascending) switch
+                    ordered = (ordered, ascending) switch
                     {
                         (null, true) => matches.OrderBy(match => selector(match.Record)),
                         (null, false) => matches.OrderByDescending(match => selector(match.Record)),
@@ -361,7 +364,7 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
                     };
                 }
 
-                matches = ordered ?? matches;
+                matches = ordered!;
             }
             else
                 matches = matches.OrderBy(match => match.Id);
