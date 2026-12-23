@@ -27,6 +27,7 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
     private readonly string _indexKind;
     private readonly string _distanceFunction;
     private readonly Dictionary<string, Type> _dataTypes;
+    private readonly string _filterLayoutKey;
 
     // The last state that was found to match this definition, so that not every operation has to compare them again
     private FaissCollectionState? _matchingState;
@@ -50,6 +51,7 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
         _indexKind = _model.VectorProperty.IndexKind ?? FaissMapping.DefaultIndexKind;
         _distanceFunction = FaissMapping.GetDistanceFunction(_model.VectorProperty);
         _dataTypes = _model.DataProperties.ToDictionary(property => property.StorageName, property => property.Type);
+        _filterLayoutKey = BuildFilterLayoutKey(_model);
 
         _metadata = new VectorStoreCollectionMetadata
         {
@@ -557,17 +559,30 @@ public sealed class FaissCollection<TKey, TRecord> : VectorStoreCollection<TKey,
         _ => value,
     };
 
+    private static string BuildFilterLayoutKey(CollectionModel model)
+    {
+        var parts = new List<string>(model.DataProperties.Count + 1)
+        {
+            $"K:{model.KeyProperty.ModelName.Length}:{model.KeyProperty.ModelName}",
+        };
+
+        foreach (var property in model.DataProperties.OrderBy(property => property.StorageName, StringComparer.Ordinal))
+            parts.Add($"D:{property.StorageName.Length}:{property.StorageName}={property.ModelName.Length}:{property.ModelName}");
+
+        return string.Join('|', parts);
+    }
+
     /// <summary>
     /// The record without its vector, only for filtering and sorting. It is shared between searches, so callers must never get to see it.
     /// Searches may build it at the same time, in which case any of the equal records is kept.
     /// </summary>
     private TRecord GetFilterRecord(FaissCollectionState state, long id, StoredRecord stored)
     {
-        if (stored.FilterRecord is TRecord existing)
+        if (stored.FilterRecord is { } cached && cached.Record is TRecord existing && cached.LayoutKey == _filterLayoutKey)
             return existing;
 
         TRecord record = ToRecord(state, id, includeVectors: false);
-        stored.FilterRecord = record;
+        stored.FilterRecord = new CachedFilterRecord(_filterLayoutKey, record);
         return record;
     }
 

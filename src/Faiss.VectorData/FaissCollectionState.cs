@@ -5,15 +5,26 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Faiss.Cpu.Indexes.Factory;
+using Faiss.Cpu.Indexes.Mapped;
 using Faiss.Cpu.Interfaces;
 using Faiss.Cpu.Search.Parameters;
 using Faiss.Cpu.Selectors;
 using Faiss.Interfaces;
+using Faiss.Models;
 
 namespace Faiss.VectorData;
 
+internal sealed class CachedFilterRecord(string layoutKey, object record)
+{
+    public string LayoutKey { get; } = layoutKey;
+    public object Record { get; } = record;
+}
+
 internal sealed class StoredRecord
 {
+    private volatile CachedFilterRecord? _filterRecord;
+
     public required object Key { get; init; }
     public required Dictionary<string, object?> Data { get; init; }
 
@@ -21,7 +32,11 @@ internal sealed class StoredRecord
     public required Array? Vector { get; init; }
 
     /// <summary>The record as filters see it, without its vector. Building it is by far the slowest part of a filtered search. Must never leave the store.</summary>
-    public object? FilterRecord { get; set; }
+    public CachedFilterRecord? FilterRecord
+    {
+        get => _filterRecord;
+        set => _filterRecord = value;
+    }
 }
 
 /// <remarks>Members are not synchronized. Callers must hold the read or the write lock.</remarks>
