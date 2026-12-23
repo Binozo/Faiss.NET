@@ -4,6 +4,13 @@ using Faiss.Interop.NativeMethods;
 
 namespace Faiss.Cpu.Search.Parameters;
 
+/// <summary>Per-query options for a single search, optionally restricting it to ids that match an <see cref="IDSelector"/>.</summary>
+/// <remarks>
+/// <b>Not thread-safe:</b> never use the same instance, including derived types, in several searches at the same time.
+/// (Indexes with custom ids temporarily replace the native selector while they search, so sharing an instance that has a selector
+/// can crash the process with an access violation. Create one instance per search instead. This is cheap, and the
+/// <see cref="IDSelector"/> itself may be shared between them.)
+/// </remarks>
 public class SearchParameters : IDisposable
 {
     internal FaissSearchParametersHandle SafeHandle { get; }

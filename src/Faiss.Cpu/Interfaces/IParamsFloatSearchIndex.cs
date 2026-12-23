@@ -13,7 +13,7 @@ public interface IParamsFloatSearchIndex : IFloatIndex, INativeIndex
     /// <param name="count">Number of query vectors.</param>
     /// <param name="queryVectors">Query vectors (count * dimension)</param>
     /// <param name="k">Neighbors to return per query</param>
-    /// <param name="parameters">Search options</param>
+    /// <param name="parameters">Search options. Must not be used by another search at the same time, see <see cref="SearchParameters"/>.</param>
     /// <param name="distances">Out: count * k floats, needs to be allocated by user</param>
     /// <param name="labels">Out: count * k floats, needs to be allocated by user. A `-1` label marks the end of the result set.</param>
     /// <exception cref="NotSupportedException">
