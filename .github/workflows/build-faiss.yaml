@@ -721,7 +721,7 @@ jobs:
           -DFAISS_ENABLE_EXTRAS=OFF \
           -DCMAKE_BUILD_TYPE=Release \
           -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
-          -DCMAKE_INSTALL_RPATH='@loader_path'
+          -DCMAKE_INSTALL_RPATH='@loader_path;/opt/homebrew/opt/libomp/lib;/usr/local/opt/libomp/lib;/opt/local/lib/libomp'
 
     - name: Build Faiss C API
       working-directory: faiss
@@ -733,6 +733,18 @@ jobs:
         mkdir -p artifacts
         cp faiss/build/c_api/libfaiss_c.dylib artifacts/
         cp faiss/build/faiss/libfaiss.dylib artifacts/
+
+        # Find libomp through the rpath list (package folder, Homebrew, MacPorts)
+        LIBOMP="$(brew --prefix libomp)/lib/libomp.dylib"
+        for f in artifacts/*.dylib; do
+          install_name_tool -change "$LIBOMP" @rpath/libomp.dylib "$f"
+        done
+        codesign --force --sign - artifacts/*.dylib
+
+        if otool -L artifacts/*.dylib | grep -F "$LIBOMP"; then
+          echo "libomp path is still hardcoded" >&2
+          exit 1
+        fi
 
     - name: Upload Zip Artifact
       uses: actions/upload-artifact@v7
