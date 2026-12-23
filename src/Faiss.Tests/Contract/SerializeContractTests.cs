@@ -203,6 +203,46 @@ public class SerializeContractTests
         Assert.ThrowsAny<FaissException>(() => IndexDeserializer.Read<IndexFlatL2>(stream));
     }
 
+    [Fact]
+    public void FailingStream_ReportsItsOwnError()
+    {
+        using var index = new IndexFlatL2(4);
+        using var binaryIndex = new IndexBinaryFlat(32);
+        using var stream = new FailingStream();
+
+        Assert.Same(stream.Error, Assert.Throws<IOException>(() => IndexSerializer.Write(index, stream)));
+        Assert.Same(stream.Error, Assert.Throws<IOException>(() => BinaryIndexSerializer.Write(binaryIndex, stream)));
+        Assert.Same(stream.Error, Assert.Throws<IOException>(() => IndexDeserializer.Read<IndexFlatL2>(stream)));
+        Assert.Same(stream.Error, Assert.Throws<IOException>(() => BinaryIndexDeserializer.Read<IndexBinaryFlat>(stream)));
+    }
+
+    [Fact]
+    public void StreamRoundtrip_LargeIndex_WritesTheSameAsFaiss()
+    {
+        const int dimensions = 7;
+        const int count = 100_003;
+
+        var path = Path.Combine(Path.GetTempPath(), $"faissnet-{Guid.NewGuid():N}.index");
+        try
+        {
+            using var original = new IndexFlatL2(dimensions);
+            original.Add(count, Vectors.Random(seed: 85, count: count, dimensions: dimensions));
+
+            using var stream = new MemoryStream();
+            IndexSerializer.Write(original, stream);
+            IndexSerializer.Write(original, path);
+            Assert.True(File.ReadAllBytes(path).AsSpan().SequenceEqual(stream.ToArray()));
+
+            stream.Position = 0;
+            using var restored = IndexDeserializer.Read<IndexFlatL2>(stream);
+            Assert.True(original.Reconstruct(0, count).AsSpan().SequenceEqual(restored.Reconstruct(0, count)));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [Theory]
     [InlineData(IoFlags.None)]
     [InlineData(IoFlags.ReadOnly)]
@@ -280,6 +320,15 @@ public class SerializeContractTests
         public override int Read(Span<byte> buffer) => base.Read(buffer[..Math.Min(chunk, buffer.Length)]);
 
         public override int Read(byte[] buffer, int offset, int count) => base.Read(buffer, offset, Math.Min(chunk, count));
+    }
+
+    private sealed class FailingStream : MemoryStream
+    {
+        public IOException Error { get; } = new("The disk is full.");
+
+        public override void Write(ReadOnlySpan<byte> buffer) => throw Error;
+
+        public override int Read(Span<byte> buffer) => throw Error;
     }
 
     private static IIDSequentialFloatIndex Sequential(FloatIndex index) => Assert.IsAssignableFrom<IIDSequentialFloatIndex>(index);
