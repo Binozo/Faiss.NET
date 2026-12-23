@@ -10,7 +10,7 @@ public interface IIVFIndex
 
     /// <summary>
     /// Build or clear the direct map, enabling operations like
-    /// <see cref="IndexIVFFlat.UpdateVectors"/> and reconstruction by ID.
+    /// <see cref="global::Faiss.Cpu.Indexes.IVF.IndexIVFFlat{T}.UpdateVectors"/> and reconstruction by ID.
     /// </summary>
     bool DirectMap { set; }
     

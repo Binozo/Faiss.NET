@@ -20,7 +20,7 @@ public sealed class IndexIVFScalarQuantizer<T> : CpuFlatFloatIndex<IndexIVFScala
 {
     public readonly ScalarQuantizer ScalarQuantizer;
 
-    /// <inheritdoc cref="IndexIVFFlat{T}(T, int, int, MetricType, bool)"/>
+    /// <inheritdoc cref="IndexIVFFlat{T}.IndexIVFFlat(T, int, int?, MetricType?, bool)"/>
     public IndexIVFScalarQuantizer(T quantizer, int dimensions, int nlist, QuantizerType qt, MetricType metric = MetricType.L2, bool encodeResidual = true, bool ownQuantizer = false) : this(
         CreateHandle(OwnershipGuard.RequireIndependent(quantizer, nameof(quantizer)), dimensions, nlist, qt, metric, encodeResidual, ownQuantizer), ownQuantizer)
     {
