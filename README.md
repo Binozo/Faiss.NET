@@ -128,7 +128,7 @@ using Faiss.Cpu.Extensions;
 using Faiss.Cpu.Indexes.Binary;
 using Faiss.Cpu.Serializer;
 
-using var index = new IndexBinaryFlat(4);
+using var index = new IndexBinaryFlat(32); // Dimensions in bits, so 4 bytes per vector
 index.Add([1, 2, 3, 4]);
 
 BinaryIndexSerializer.Write(index, "my_index.faiss");
@@ -204,10 +204,55 @@ using Faiss.VectorData;
 
 using VectorStore vectorStore = new FaissVectorStore();
 ```
-
 Use it: https://learn.microsoft.com/en-us/dotnet/ai/vector-stores/overview
 
-Further tuning documentation will follow.
+### Additional Notes
+#### `Hnsw`
+
+`HnswEfSearch` is the number of candidates a search keeps track of. Raise it if results are missing, lower it if searches are too slow:
+
+```csharp
+using var vectorStore = new FaissVectorStore();
+using var collection = new FaissCollection<int, MyRecord>(vectorStore, "my_collection", new FaissCollectionOptions
+{
+    HnswEfSearch = 128 // Default: 64
+});
+```
+
+#### `IvfFlat`
+
+Up to 10,000 records, searches are exact. Then after that if any of those conditions is true:
+- Deleted/replaced vectors make up at least half of the index
+- Collection has grown fourfold again after training
+
+that collection is auto-trained for you in the background (which takes additional memory and cpu while it is at it) and you can still use your collection normally while training.
+As soon as training finished the collection gets automatically swapped with the trained one.
+
+- Deleted and replaced vectors stay in memory until the next training
+- `IvfSearchRatio` is the share of groups to search. Raise it if results are missing, lower it if searches are too slow:
+
+```csharp
+using var vectorStore = new FaissVectorStore();
+using var collection = new FaissCollection<int, MyRecord>(vectorStore, "my_collection", new FaissCollectionOptions
+{
+    IvfSearchRatio = 0.1 // Default: 0.05
+});
+```
+
+### Binary vectors (Hamming distance)
+
+`DistanceFunction.HammingDistance` requires `byte[]`, `ReadOnlyMemory<byte>` or `Embedding<byte>` vectors that contain packed bits. All other distance functions require floats.
+
+```csharp
+// An embedding with 1024 bits
+[VectorStoreVector(dimensions: 128, DistanceFunction = DistanceFunction.HammingDistance)]
+public byte[] Vector { get; set; }
+```
+
+Keep in mind that `Dimensions` is the **number of bytes**, not bits. This differs from the binary indexes of this library (like `IndexBinaryFlat`), which count bits.
+Thus, the score is the number of different bits, so lower is better.
+
+<sub>With `IvfFlat`, searches with a filter compare all matching records, because faiss does not support filters there. They are exact but slower. Float vectors are not affected.</sub>
 
 ## Supported Platforms
 
