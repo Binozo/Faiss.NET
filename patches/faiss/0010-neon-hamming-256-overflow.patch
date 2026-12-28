@@ -1,0 +1,35 @@
+neon: fix 256-bit Hamming distance wrapping to 0
+
+The NEON kernels reduced 32 bytes of popcounts with vaddvq_u8, which returns
+uint8_t: two 32-byte blocks differing in all 256 bits got distance 0 instead
+of 256. Use the widening vaddlvq_u8. Affects every code size >= 32 bytes on
+aarch64 (HammingComputer32/64/Default and hamming<256>).
+
+diff --git a/faiss/utils/hamming_distance/common.h b/faiss/utils/hamming_distance/common.h
+index f29a4272d..fc82411c4 100644
+--- a/faiss/utils/hamming_distance/common.h
++++ b/faiss/utils/hamming_distance/common.h
+@@ -125,7 +125,8 @@ inline hamdis_t hamming<256>(const uint64_t* pa, const uint64_t* pb) {
+     uint8x16_t c0 = vcntq_u8(or0);
+     uint8x16_t c1 = vcntq_u8(or1);
+     uint8x16_t ca = vpaddq_u8(c0, c1);
+-    auto dis = vaddvq_u8(ca);
++    // up to 256 set bits: a uint8_t sum would wrap to 0
++    auto dis = vaddlvq_u8(ca);
+     return dis;
+ }
+ 
+diff --git a/faiss/utils/hamming_distance/hamming_computer-neon.h b/faiss/utils/hamming_distance/hamming_computer-neon.h
+index 78e458966..48a33a2f2 100644
+--- a/faiss/utils/hamming_distance/hamming_computer-neon.h
++++ b/faiss/utils/hamming_distance/hamming_computer-neon.h
+@@ -126,7 +126,8 @@ struct HammingComputer32_tpl<SIMDLevel::ARM_NEON> {
+         uint8x16_t c0 = vcntq_u8(or0);
+         uint8x16_t c1 = vcntq_u8(or1);
+         uint8x16_t ca = vpaddq_u8(c0, c1);
+-        auto dis = vaddvq_u8(ca);
++        // up to 256 set bits: a uint8_t sum would wrap to 0
++        auto dis = vaddlvq_u8(ca);
+         return dis;
+     }
+ 
