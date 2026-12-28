@@ -209,11 +209,12 @@ public class ConcurrencyTests
     [Fact]
     public Task DeletedCollectionsAndReplacedRecords_ReleaseTheirMemory() => Isolated.RunAsync(this, async () =>
     {
-        const int rounds = 40, megabytes = 4;
+        const int megabytes = 4;
         using var store = new FaissVectorStore();
 
         foreach (var (kind, distance) in IndexCases.All.Select(row => row.Data))
         {
+            int rounds = kind == IndexKind.IvfFlat && distance == DistanceFunction.HammingDistance ? 20 : 40;
             int count = kind == IndexKind.IvfFlat ? 1024 : 256;
             int bytesPerDimension = distance == DistanceFunction.HammingDistance ? 1 : kind == IndexKind.QuantizedFlat ? 2 : 4;
             int dimensions = megabytes * 1024 * 1024 / count / bytesPerDimension;

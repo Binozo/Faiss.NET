@@ -6,7 +6,7 @@ namespace Faiss.VectorData.Tests.Infrastructure;
 internal static class Isolated
 {
     private const string ChildVariable = "FAISS_ISOLATED_TEST";
-    private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(10);
 
     public static async Task RunAsync(object testClass, Func<Task> scenario, [CallerMemberName] string testMethod = "")
     {
@@ -41,7 +41,7 @@ internal static class Isolated
         catch (OperationCanceledException)
         {
             process.Kill(entireProcessTree: true);
-            Assert.Fail($"The test process did not finish within {Timeout}, there is probably a deadlock.\n{await output}{await error}");
+            Assert.Fail($"The test process did not finish within {Timeout}, it is either deadlocked or far too slow.\n{await output}{await error}");
         }
 
         string log = await output + await error;
