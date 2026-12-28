@@ -279,7 +279,8 @@ public class ConcurrencyTests
 
         static long MemoryInUse()
         {
-            GC.Collect();
+            // A normal collection keeps free heap memory for later. How much depends on the CPU cache, and it can look like a leak.
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
             using var process = Process.GetCurrentProcess();
             return process.WorkingSet64;
         }
