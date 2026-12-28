@@ -139,7 +139,6 @@ var reconstructed = readIndex.Reconstruct(0); // [1, 2, 3, 4]
 
 ### Approximate indexes with Factory
 The factory string mirrors the upstream Faiss API: `HNSW32`, `IVF256,Flat`, `PQ8x12`, and so on.
-
 <sub>See https://github.com/facebookresearch/faiss/wiki/The-index-factory for reference.</sub>
 
 ```csharp
@@ -207,6 +206,41 @@ using VectorStore vectorStore = new FaissVectorStore();
 Use it: https://learn.microsoft.com/en-us/dotnet/ai/vector-stores/overview
 
 ### Additional Notes
+#### Typical faiss index ↔ VectorData config mapping
+
+| faiss index | `IndexKind` | `DistanceFunction` | Typical use |
+|-------------|-------------|--------------------|-------------|
+| `IndexFlatIP` (normalized) | `Flat` | `CosineSimilarity` | Default for float vectors, exact search |
+| `IndexFlatIP` | `Flat` | `DotProductSimilarity` | Vectors that are already normalized |
+| `IndexFlatL2` | `Flat` | `EuclideanSquaredDistance` | Exact L2 search |
+| `IndexHNSW` (normalized) | `Hnsw` | `CosineSimilarity` | Fast approximate search, needs more memory |
+| `IndexIVFFlat` (normalized) | `IvfFlat` | `CosineSimilarity` | Large collections |
+| `IndexScalarQuantizer` (fp16, normalized) | `QuantizedFlat` | `CosineSimilarity` | Half the vector memory of `Flat` |
+| `IndexBinaryFlat` | `Flat` | `HammingDistance` | Default for binary vectors, exact search |
+
+For example, an `IndexFlatL2`:
+
+```csharp
+[VectorStoreVector(dimensions: 128, IndexKind = IndexKind.Flat, DistanceFunction = DistanceFunction.EuclideanSquaredDistance)]
+public float[] Vector { get; set; }
+```
+
+`Hnsw`, `IvfFlat` and `QuantizedFlat` will also work with the dot product and Euclidean distance functions.
+For binary, `HammingDistance` supports `Flat`, `Hnsw` and `IvfFlat`.
+`ManhattanDistance` only supports `Flat` and `Hnsw`.
+
+For anything else, use a [faiss factory string](https://github.com/facebookresearch/faiss/wiki/The-index-factory). Indexes that need training (like `IVF100,Flat` or `PQ16`) are not supported this way:
+
+```csharp
+// Float vectors: set it as DistanceFunction and leave out IndexKind. Always uses L2
+[VectorStoreVector(dimensions: 128, DistanceFunction = "HNSW64,Flat")]
+public float[] Vector { get; set; }
+
+// Binary vectors: set it as IndexKind
+[VectorStoreVector(dimensions: 128, IndexKind = "BHNSW64", DistanceFunction = DistanceFunction.HammingDistance)]
+public byte[] Vector { get; set; }
+```
+
 #### `Hnsw`
 
 `HnswEfSearch` is the number of candidates a search keeps track of. Raise it if results are missing, lower it if searches are too slow:
