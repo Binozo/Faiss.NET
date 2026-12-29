@@ -1216,13 +1216,12 @@ jobs:
   # Windows CUDA Builds
   # ============================================================================
   build-windows-cuda:
-    if: false # Windows CUDA build is not officially supported: https://github.com/facebookresearch/faiss/issues/2985#issuecomment-1665674722
     strategy:
       matrix:
         include:
           - arch: x64
             runner: windows-2025
-            opt_level: generic
+            opt_level: dd
             msvc_arch: amd64
             llvm_asset: LLVM-22.1.8-win64.exe
             # DYNAMIC_ARCH builds kernels for many x64 CPUs, picks the best at runtime.
@@ -1237,6 +1236,8 @@ jobs:
     env:
       LLVM_VERSION: "22.1.8"
       OPENBLAS_VERSION: "0.3.34"
+      CUDA_VERSION: "13.5.1"
+      CUDA_INSTALLER_SHA256: "22b3c3bff2ae59fd4981651cff7f5c8afa001adb25f2ed53fbc212387f9f1020"
 
     steps:
       - uses: actions/checkout@v7
@@ -1244,11 +1245,28 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
-      - name: Install CUDA Toolkit 13.3.0
-        uses: Jimver/cuda-toolkit@v0.2.36
-        id: cuda-toolkit
-        with:
-          cuda: '13.3.0'
+      - name: Install CUDA Toolkit ${{ env.CUDA_VERSION }}
+        shell: pwsh
+        run: |
+          $release = $env:CUDA_VERSION -replace '\.\d+$'
+          $url = "https://developer.download.nvidia.com/compute/cuda/$env:CUDA_VERSION/network_installers/cuda_$($env:CUDA_VERSION)_windows_x86_64_network.exe"
+          Write-Host "Downloading $url ..."
+          Invoke-WebRequest $url -OutFile cuda.exe -MaximumRetryCount 3
+
+          $hash = (Get-FileHash cuda.exe -Algorithm SHA256).Hash
+          if ($hash -ne $env:CUDA_INSTALLER_SHA256) { throw "Unexpected CUDA installer hash: $hash" }
+
+          $components = 'nvcc', 'cudart', 'crt', 'nvvm', 'cccl', 'thrust', 'cublas_dev', 'cuda_profiler_api', 'curand_dev' |
+              ForEach-Object { "${_}_$release" }
+          $installer = Start-Process .\cuda.exe -ArgumentList (@('-s') + $components) -Wait -PassThru
+          if ($installer.ExitCode -ne 0) { throw "CUDA installer failed with exit code $($installer.ExitCode)" }
+
+          $cuda = "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v$release"
+          & "$cuda\bin\nvcc.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw "nvcc does not work" }
+
+          "CUDA_PATH=$cuda" | Out-File $env:GITHUB_ENV -Append
+          "$cuda\bin" | Out-File $env:GITHUB_PATH -Append
 
       - name: Setup Python
         uses: actions/setup-python@v7
@@ -1267,6 +1285,7 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: ${{ matrix.msvc_arch }}
+          toolset: '14.52'
 
       - name: Cache OpenBLAS
         id: cache-openblas
@@ -1345,7 +1364,6 @@ jobs:
           cmake -B build -G Ninja . `
             -DCMAKE_C_COMPILER_LAUNCHER=sccache `
             -DCMAKE_CXX_COMPILER_LAUNCHER=sccache `
-            -DCMAKE_CUDA_COMPILER_LAUNCHER=sccache `
             -DCMAKE_C_COMPILER=cl `
             -DCMAKE_CXX_COMPILER=cl `
             -DBLA_VENDOR=OpenBLAS `
@@ -1363,7 +1381,8 @@ jobs:
             -DFAISS_ENABLE_EXTRAS=OFF `
             -DCMAKE_BUILD_TYPE=Release `
             -DCMAKE_WINDOWS_EXPORT_ALL_SYMBOLS=ON `
-            -DCMAKE_CUDA_ARCHITECTURES="75;80;86;89;90;100;120"
+            -DCMAKE_CUDA_ARCHITECTURES="75;80;86;89;90;100;120" `
+            -DCMAKE_CUDA_FLAGS_INIT="--compress-mode=size"
 
       - name: Verify Faiss submodule (debug)
         shell: pwsh
@@ -1931,7 +1950,7 @@ jobs:
           path: 'nupkg/*.nupkg'
 
   publish-github-packages:
-    needs: [pack, pack-gpu, pack-native, pack-native-gpu-cuda, pack-native-gpu-rocm, build-linux-pack, build-linux-cuda-pack, build-linux-cuda12-pack, build-linux-rocm-pack, build-macos-pack, build-windows-pack, docker-manifest, build-vector-data-extension]
+    needs: [pack, pack-gpu, pack-native, pack-native-gpu-cuda, pack-native-gpu-rocm, build-linux-pack, build-linux-cuda-pack, build-linux-cuda12-pack, build-linux-rocm-pack, build-macos-pack, build-windows-pack, build-windows-cuda-pack, docker-manifest, build-vector-data-extension]
     runs-on: ubuntu-24.04
     
     permissions:
