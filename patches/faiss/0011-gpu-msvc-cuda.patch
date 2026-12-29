@@ -1,0 +1,227 @@
+gpu: build the CUDA sources with MSVC
+
+MSVC needs the template keyword on dependent view<N>() calls, has no
+__builtin_popcount, and its headers define "small" as a macro. CCCL also
+rejects the traditional MSVC preprocessor. long is only 32 bits wide on
+Windows, so GpuClonerOptions::reserveVecs becomes int64_t. No effect on
+other compilers.
+
+faiss.dll exports cudaGetDevice and cudaSetDevice for Faiss.NET.
+
+diff --git a/c_api/gpu/GpuClonerOptions_c.cpp b/c_api/gpu/GpuClonerOptions_c.cpp
+index 80c9d02a7..9af46b0b9 100644
+--- a/c_api/gpu/GpuClonerOptions_c.cpp
++++ b/c_api/gpu/GpuClonerOptions_c.cpp
+@@ -37,7 +37,7 @@ DEFINE_GETTER(GpuClonerOptions, FaissIndicesOptions, indicesOptions)
+ DEFINE_GETTER(GpuClonerOptions, int, useFloat16CoarseQuantizer)
+ DEFINE_GETTER(GpuClonerOptions, int, useFloat16)
+ DEFINE_GETTER(GpuClonerOptions, int, usePrecomputed)
+-DEFINE_GETTER(GpuClonerOptions, long, reserveVecs)
++DEFINE_GETTER(GpuClonerOptions, int64_t, reserveVecs)
+ DEFINE_GETTER(GpuClonerOptions, int, storeTransposed)
+ DEFINE_GETTER(GpuClonerOptions, int, verbose)
+ DEFINE_GETTER(GpuMultipleClonerOptions, int, shard)
+@@ -51,7 +51,7 @@ DEFINE_SETTER_STATIC(
+ DEFINE_SETTER_STATIC(GpuClonerOptions, bool, int, useFloat16CoarseQuantizer)
+ DEFINE_SETTER_STATIC(GpuClonerOptions, bool, int, useFloat16)
+ DEFINE_SETTER_STATIC(GpuClonerOptions, bool, int, usePrecomputed)
+-DEFINE_SETTER(GpuClonerOptions, long, reserveVecs)
++DEFINE_SETTER(GpuClonerOptions, int64_t, reserveVecs)
+ DEFINE_SETTER_STATIC(GpuClonerOptions, bool, int, storeTransposed)
+ DEFINE_SETTER_STATIC(GpuClonerOptions, bool, int, verbose)
+ DEFINE_SETTER_STATIC(GpuMultipleClonerOptions, bool, int, shard)
+diff --git a/c_api/gpu/GpuClonerOptions_c.h b/c_api/gpu/GpuClonerOptions_c.h
+index dc8b82e17..0cdc334b7 100644
+--- a/c_api/gpu/GpuClonerOptions_c.h
++++ b/c_api/gpu/GpuClonerOptions_c.h
+@@ -10,6 +10,7 @@
+ #ifndef FAISS_GPU_CLONER_OPTIONS_C_H
+ #define FAISS_GPU_CLONER_OPTIONS_C_H
+ 
++#include <stdint.h>
+ #include "../faiss_c.h"
+ #include "GpuIndicesOptions_c.h"
+ 
+@@ -42,7 +43,7 @@ FAISS_DECLARE_GETTER_SETTER(GpuClonerOptions, int, useFloat16)
+ FAISS_DECLARE_GETTER_SETTER(GpuClonerOptions, int, usePrecomputed)
+ 
+ /// reserve vectors in the invfiles?
+-FAISS_DECLARE_GETTER_SETTER(GpuClonerOptions, long, reserveVecs)
++FAISS_DECLARE_GETTER_SETTER(GpuClonerOptions, int64_t, reserveVecs)
+ 
+ /// (boolean) For GpuIndexFlat, store data in transposed layout?
+ FAISS_DECLARE_GETTER_SETTER(GpuClonerOptions, int, storeTransposed)
+diff --git a/faiss/gpu/CMakeLists.txt b/faiss/gpu/CMakeLists.txt
+index 3bdaee6ec..46d2c87f2 100644
+--- a/faiss/gpu/CMakeLists.txt
++++ b/faiss/gpu/CMakeLists.txt
+@@ -381,6 +381,15 @@ else()
+     $<$<COMPILE_LANGUAGE:CUDA>:-Xfatbin=-compress-all
+     --expt-extended-lambda --expt-relaxed-constexpr
+     $<$<BOOL:${FAISS_ENABLE_CUVS}>:-Xcompiler=${OpenMP_CXX_FLAGS}>>)
++  if(MSVC)
++    # CCCL (Thrust, CUB) rejects the traditional MSVC preprocessor.
++    target_compile_options(faiss_gpu_objs PRIVATE
++      $<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=/Zc:preprocessor>)
++    # cudart.lib is linked into faiss.dll and loads the runtime from the display
++    # driver, so callers can only reach that runtime through faiss.dll.
++    target_link_options(faiss PRIVATE
++      "LINKER:/EXPORT:cudaGetDevice" "LINKER:/EXPORT:cudaSetDevice")
++  endif()
+ endif()
+ 
+ # Optimal k-means: the bounds round in a chosen direction and the T1 formulas
+diff --git a/faiss/gpu/GpuClonerOptions.h b/faiss/gpu/GpuClonerOptions.h
+index 14741a643..60532a2d1 100644
+--- a/faiss/gpu/GpuClonerOptions.h
++++ b/faiss/gpu/GpuClonerOptions.h
+@@ -9,6 +9,8 @@
+ 
+ #include <faiss/gpu/GpuIndicesOptions.h>
+ 
++#include <cstdint>
++
+ namespace faiss {
+ namespace gpu {
+ 
+@@ -31,7 +33,7 @@ struct GpuClonerOptions {
+     bool usePrecomputed = false;
+ 
+     /// reserve vectors in the invfiles?
+-    long reserveVecs = 0;
++    int64_t reserveVecs = 0;
+ 
+     /// For GpuIndexFlat, store data in transposed layout?
+     bool storeTransposed = false;
+diff --git a/faiss/gpu/impl/PQCodeDistances-inl.cuh b/faiss/gpu/impl/PQCodeDistances-inl.cuh
+index 087f390bf..049e7c041 100644
+--- a/faiss/gpu/impl/PQCodeDistances-inl.cuh
++++ b/faiss/gpu/impl/PQCodeDistances-inl.cuh
+@@ -507,7 +507,7 @@ void runPQCodeDistancesMM(
+     // Transpose (sub q)(q * c)(code) to (q * c)(sub q)(code) (which
+     // is where we build our output distances). L2 version of this has an added
+     // -2 multiplicative factor
+-    auto outCodeDistancesView = outCodeDistancesF.view<3>(
++    auto outCodeDistancesView = outCodeDistancesF.template view<3>(
+             {coarseIndices.getSize(0) * coarseIndices.getSize(1),
+              outCodeDistances.getSize(2),
+              outCodeDistances.getSize(3)});
+@@ -542,7 +542,7 @@ void runPQCodeDistancesMM(
+ 
+         // View output as (q * c)(sub q * code), and add centroid norm to
+         // each row
+-        auto outDistancesCodeViewCols = outCodeDistancesView.view<2>(
++        auto outDistancesCodeViewCols = outCodeDistancesView.template view<2>(
+                 {coarseIndices.getSize(0) * coarseIndices.getSize(1),
+                  outCodeDistances.getSize(2) * outCodeDistances.getSize(3)});
+ 
+diff --git a/faiss/gpu/impl/optimal_kmeans/GpuOptimalKMeans.cu b/faiss/gpu/impl/optimal_kmeans/GpuOptimalKMeans.cu
+index 6e7bedc99..0613987be 100644
+--- a/faiss/gpu/impl/optimal_kmeans/GpuOptimalKMeans.cu
++++ b/faiss/gpu/impl/optimal_kmeans/GpuOptimalKMeans.cu
+@@ -23,6 +23,7 @@
+ #include <cub/device/device_radix_sort.cuh>
+ 
+ #include <algorithm>
++#include <bit>
+ #include <cmath>
+ #include <cstring>
+ #include <limits>
+@@ -774,7 +775,7 @@ struct Buffer {
+ void ternary_orders(int bits, std::vector<unsigned>& out, int shift) {
+     for (int k = bits; k >= 0; --k) {
+         for (unsigned m = 0; m < (1u << bits); ++m) {
+-            if (__builtin_popcount(m) == k) {
++            if (std::popcount(m) == k) {
+                 out.push_back(m << shift);
+             }
+         }
+@@ -1026,7 +1027,7 @@ void GpuOptimalKMeansCombiner::combine_block(
+     int mode = params.mode;
+ 
+     const unsigned size = 1u << L;
+-    const int k = __builtin_popcountll(s_hi);
++    const int k = std::popcount(s_hi);
+     const u64 rank_mask = (1ull << k) - 1;
+     const unsigned lowmask = gm ? unsigned((1ull << G) - 1) : 0xffffffffu;
+     const bool can_prune = L >= pruned::M;
+@@ -1195,7 +1196,7 @@ void GpuOptimalKMeansCombiner::combine_block(
+     const int hs = G - L; // group = l_hi >> hs (n > G)
+     const u64 gmask = gm ? (s_hi >> hs) : 0;
+     const u64 low_mask = gm ? (s_hi & ((1ull << hs) - 1)) : s_hi;
+-    const int k_low = __builtin_popcountll(low_mask);
++    const int k_low = std::popcount(low_mask);
+     const u64 rank_low_mask = (1ull << k_low) - 1;
+     std::vector<u64> groups;
+     for (u64 gsub = 0;;) {
+@@ -1364,7 +1365,7 @@ void GpuOptimalKMeansCombiner::combine_block(
+             }
+             da.fmask = fmask;
+             da.fenum_mask = fenum;
+-            da.fbits = __builtin_popcountll(fenum);
++            da.fbits = std::popcount(fenum);
+             da.free_ctx = unsigned((s_hi & ~fmask) << L);
+             da.drop_top_full = sym && f == 0;
+         }
+@@ -1479,7 +1480,7 @@ void GpuOptimalKMeansCombiner::block_begin(
+     s.acc_cost = acc_cost;
+     s.acc_split = reinterpret_cast<unsigned long long*>(acc_split);
+     if (s.mode == 0) { // small-block rule of combine_block
+-        const int k = __builtin_popcountll(s_hi);
++        const int k = std::popcount(s_hi);
+         const double pairs =
+                 (sym && k > 0) ? std::ldexp(1.0, k - 1) : std::ldexp(1.0, k);
+         if (pairs * std::pow(3.0, L) <
+diff --git a/faiss/gpu/utils/MergeNetworkWarp.cuh b/faiss/gpu/utils/MergeNetworkWarp.cuh
+index c4a385f73..bfe9a95b3 100644
+--- a/faiss/gpu/utils/MergeNetworkWarp.cuh
++++ b/faiss/gpu/utils/MergeNetworkWarp.cuh
+@@ -105,20 +105,20 @@ inline __device__ void warpBitonicMergeLE16(K& k, V& v) {
+         V otherV = shfl_xor(v, 2 * L - 1);
+ 
+         // Whether we are the lesser thread in the exchange
+-        bool small = !(laneId & L);
++        bool isSmall = !(laneId & L);
+ 
+         if (Dir) {
+             // See the comment above how performing both of these
+             // comparisons in the warp seems to win out over the
+             // alternatives in practice
+-            bool s = small ? Comp::gt(k, v, otherK, otherV)
+-                           : Comp::lt(k, v, otherK, otherV);
++            bool s = isSmall ? Comp::gt(k, v, otherK, otherV)
++                             : Comp::lt(k, v, otherK, otherV);
+             assign(s, k, otherK);
+             assign(s, v, otherV);
+ 
+         } else {
+-            bool s = small ? Comp::lt(k, v, otherK, otherV)
+-                           : Comp::gt(k, v, otherK, otherV);
++            bool s = isSmall ? Comp::lt(k, v, otherK, otherV)
++                             : Comp::gt(k, v, otherK, otherV);
+             assign(s, k, otherK);
+             assign(s, v, otherV);
+         }
+@@ -130,17 +130,17 @@ inline __device__ void warpBitonicMergeLE16(K& k, V& v) {
+         V otherV = shfl_xor(v, stride);
+ 
+         // Whether we are the lesser thread in the exchange
+-        bool small = !(laneId & stride);
++        bool isSmall = !(laneId & stride);
+ 
+         if (Dir) {
+-            bool s = small ? Comp::gt(k, v, otherK, otherV)
+-                           : Comp::lt(k, v, otherK, otherV);
++            bool s = isSmall ? Comp::gt(k, v, otherK, otherV)
++                             : Comp::lt(k, v, otherK, otherV);
+             assign(s, k, otherK);
+             assign(s, v, otherV);
+ 
+         } else {
+-            bool s = small ? Comp::lt(k, v, otherK, otherV)
+-                           : Comp::gt(k, v, otherK, otherV);
++            bool s = isSmall ? Comp::lt(k, v, otherK, otherV)
++                             : Comp::gt(k, v, otherK, otherV);
+             assign(s, k, otherK);
+             assign(s, v, otherV);
+         }
