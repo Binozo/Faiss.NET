@@ -19,6 +19,11 @@ internal unsafe ref struct DeviceScope
     {
         var library = NativeLibrary.Load("faiss_c", typeof(DeviceScope).Assembly, null);
 
+        // Unlike dlsym, GetProcAddress does not search the dependencies of a library. The CUDA runtime is linked into
+        // faiss.dll, which exports these functions. faiss_c has already loaded it, so this returns that same module.
+        if (OperatingSystem.IsWindows() && !NativeLibrary.TryLoad("faiss.dll", out library))
+            return;
+
         if (NativeLibrary.TryGetExport(library, "cudaGetDevice", out var get) && NativeLibrary.TryGetExport(library, "cudaSetDevice", out var set)
             || NativeLibrary.TryGetExport(library, "hipGetDevice", out get) && NativeLibrary.TryGetExport(library, "hipSetDevice", out set))
         {

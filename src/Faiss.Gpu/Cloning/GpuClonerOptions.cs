@@ -159,14 +159,8 @@ public class GpuClonerOptions : IDisposable
     /// </remarks>
     public long ReserveVecs
     {
-        get => GpuNative.faiss_GpuClonerOptions_reserveVecs(NativeHandle).Value.ToInt64();
-        set
-        {
-            var clong = Marshal.SizeOf<CLong>() == sizeof(int)
-                ? new CLong(checked((int)value))
-                : new CLong(new IntPtr(value));
-            GpuNative.faiss_GpuClonerOptions_set_reserveVecs(NativeHandle, clong);
-        }
+        get => GpuNative.faiss_GpuClonerOptions_reserveVecs(NativeHandle);
+        set => GpuNative.faiss_GpuClonerOptions_set_reserveVecs(NativeHandle, value);
     }
 
     /// <summary>
