@@ -7,7 +7,7 @@
         <NoWarn>$(NoWarn);NU5128</NoWarn>
 
         <PackageId>Faiss.NET.Gpu.Native.Cuda.Windows</PackageId>
-        <Description>Native Windows (x64) CUDA binaries for the Faiss.NET GPU extension. Requires an NVIDIA GPU.</Description>
+        <Description>Native Windows x64 CUDA 13.5 binaries for the Faiss.NET GPU extension. Requires an NVIDIA GPU and cuBLAS from CUDA 13.5 or a newer 13.x version.</Description>
         <PackageTags>faiss vector search similarity-search machine-learning ai knn hnsw embeddings windows gpu cuda nvidia x64</PackageTags>
     </PropertyGroup>
 
@@ -16,13 +16,15 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Content Include="runtimes\win-x64\native\*.dll">
-            <Pack>true</Pack>
-            <PackagePath>runtimes\win-x64\native\</PackagePath>
+        <None Include="runtimes\win-x64\native\*.dll"
+              Pack="true"
+              PackagePath="runtimes\win-x64\native\" />
+    </ItemGroup>
 
-            <Link>%(Filename)%(Extension)</Link>
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </Content>
+    <ItemGroup Condition="'$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'X64'">
+        <ContentWithTargetPath Include="runtimes\win-x64\native\*.dll"
+                               TargetPath="%(Filename)%(Extension)"
+                               CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
 </Project>

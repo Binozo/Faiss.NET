@@ -18,6 +18,7 @@
     <ItemGroup>
         <ProjectReference Include="..\Faiss.Gpu\Faiss.Gpu.csproj" />
         <ProjectReference Include="..\Faiss.Native.Gpu.Cuda\Faiss.Native.Gpu.Cuda.csproj" />
+        <ProjectReference Include="..\Faiss.Windows.Gpu.Cuda\Faiss.Windows.Gpu.Cuda.csproj" />
         <ProjectReference Include="..\Faiss.Cpu\Faiss.Cpu.csproj" />
     </ItemGroup>
 
