@@ -191,12 +191,57 @@ jobs:
       - name: Run Tests
         env:
           FAISSNET_BLAS: ${{ matrix.blas }}
-        run: dotnet test src/Faiss.Tests/Faiss.Tests.csproj -c Release -p:ContinuousIntegrationBuild=true --blame-crash
+        run: dotnet test src/Faiss.Tests/Faiss.Tests.csproj -c Release -p:ContinuousIntegrationBuild=true --blame-crash --logger "console;verbosity=normal" -- xUnit.ReporterSwitch=verbose
+
+  test-linux-vectordata:
+    needs: [test-linux]
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+            blas: openblas
+          - arch: x64
+            runner: ubuntu-24.04
+            blas: mkl
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            blas: openblas
+    runs-on: ${{ matrix.runner }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          fetch-depth: 0
+
+      - name: Install Dependencies
+        if: matrix.blas == 'openblas'
+        run: |
+          sudo apt-get install -y libopenblas0 libgomp1
+
+      - name: Download Artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: faiss-linux-${{ matrix.arch }}-${{ matrix.blas }}-binaries.zip
+          path: artifacts
+
+      - name: Prepare Native Libraries
+        run: |
+          mkdir -p src/Faiss.Linux/runtimes/linux-${{ matrix.arch }}/native/
+          cp artifacts/* src/Faiss.Linux/runtimes/linux-${{ matrix.arch }}/native/
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
 
       - name: Run VectorData Tests
         env:
           FAISSNET_BLAS: ${{ matrix.blas }}
-        run: dotnet test src/Faiss.VectorData.Tests/Faiss.VectorData.Tests.csproj -c Release -p:ContinuousIntegrationBuild=true --blame-crash
+        run: dotnet test src/Faiss.VectorData.Tests/Faiss.VectorData.Tests.csproj -c Release -p:ContinuousIntegrationBuild=true --blame-crash --logger "console;verbosity=normal" -- xUnit.ReporterSwitch=verbose
 
   build-linux-pack:
     needs: [test-linux]
@@ -799,10 +844,49 @@ jobs:
             11.0.x
 
       - name: Run Tests
-        run: dotnet test src/Faiss.Tests/Faiss.Tests.csproj -c Release -p:ContinuousIntegrationBuild=true --blame-crash
+        run: dotnet test src/Faiss.Tests/Faiss.Tests.csproj -c Release -p:ContinuousIntegrationBuild=true --blame-crash --logger "console;verbosity=normal" -- xUnit.ReporterSwitch=verbose
+
+  test-macos-vectordata:
+    needs: [test-macos]
+    strategy:
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-26
+          - arch: x64
+            runner: macos-26-intel
+    runs-on: ${{ matrix.runner }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          fetch-depth: 0
+
+      - name: Install Dependencies
+        run: |
+          brew install libomp
+
+      - name: Download Artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: faiss-macos-${{ matrix.arch }}-binaries.zip
+          path: artifacts
+
+      - name: Prepare Native Libraries
+        run: |
+          mkdir -p src/Faiss.MacOS/runtimes/osx-${{ matrix.arch }}/native/
+          cp artifacts/* src/Faiss.MacOS/runtimes/osx-${{ matrix.arch }}/native/
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
 
       - name: Run VectorData Tests
-        run: dotnet test src/Faiss.VectorData.Tests/Faiss.VectorData.Tests.csproj -c Release -p:ContinuousIntegrationBuild=true --blame-crash
+        run: dotnet test src/Faiss.VectorData.Tests/Faiss.VectorData.Tests.csproj -c Release -p:ContinuousIntegrationBuild=true --blame-crash --logger "console;verbosity=normal" -- xUnit.ReporterSwitch=verbose
 
   build-macos-pack:
     needs: [test-macos]
@@ -1147,13 +1231,8 @@ jobs:
       - name: Run Tests
         env:
           FAISSNET_BLAS: ${{ matrix.blas }}
-        run: dotnet test src/Faiss.Tests/Faiss.Tests.csproj -c Release -p:ContinuousIntegrationBuild=true --blame-crash
+        run: dotnet test src/Faiss.Tests/Faiss.Tests.csproj -c Release -p:ContinuousIntegrationBuild=true --blame-crash --logger "console;verbosity=normal" -- xUnit.ReporterSwitch=verbose
 
-      - name: Run VectorData Tests
-        env:
-          FAISSNET_BLAS: ${{ matrix.blas }}
-        run: dotnet test src/Faiss.VectorData.Tests/Faiss.VectorData.Tests.csproj -c Release -p:ContinuousIntegrationBuild=true --blame-crash
-        
       - name: Upload crash dumps / TestResults
         if: failure() || always()
         uses: actions/upload-artifact@v7
@@ -1162,6 +1241,63 @@ jobs:
           path: |
             src/Faiss.Tests/TestResults/**
             **/TestResults/**
+          retention-days: 7
+
+  test-windows-vectordata:
+    needs: [test-windows]
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-2025
+            blas: openblas
+            opt_level: dd
+          - arch: x64
+            runner: windows-2025
+            blas: mkl
+            opt_level: dd
+          - arch: arm64
+            runner: windows-11-arm
+            blas: openblas
+            opt_level: generic
+    runs-on: ${{ matrix.runner }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          fetch-depth: 0
+
+      - name: Download Artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: faiss-win-${{ matrix.arch }}-${{ matrix.blas }}-${{ matrix.opt_level }}-binaries.zip
+          path: artifacts
+
+      - name: Prepare Native Libraries
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path src/Faiss.Windows/runtimes/win-${{ matrix.arch }}/native/
+          Copy-Item artifacts/* src/Faiss.Windows/runtimes/win-${{ matrix.arch }}/native/
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - name: Run VectorData Tests
+        env:
+          FAISSNET_BLAS: ${{ matrix.blas }}
+        run: dotnet test src/Faiss.VectorData.Tests/Faiss.VectorData.Tests.csproj -c Release -p:ContinuousIntegrationBuild=true --blame-crash --logger "console;verbosity=normal" -- xUnit.ReporterSwitch=verbose
+
+      - name: Upload crash dumps / TestResults
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-vectordata-win-${{ matrix.arch }}-${{ matrix.blas }}-${{ matrix.opt_level }}
+          path: '**/TestResults/**'
           retention-days: 7
 
   build-windows-pack:
@@ -1686,6 +1822,7 @@ jobs:
           path: 'nupkg/*.nupkg'
 
   build-docker:
+    needs: [test-linux]
     strategy:
       matrix:
         include:
@@ -1762,6 +1899,7 @@ jobs:
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}-arm64
 
   build-docker-cuda:
+    needs: [test-linux]
     strategy:
       matrix:
         include:
@@ -1846,6 +1984,7 @@ jobs:
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}-cuda-arm64
 
   build-docker-rocm:
+    needs: [test-linux]
     strategy:
       matrix:
         include:
@@ -1925,6 +2064,7 @@ jobs:
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}-rocm-amd64
           
   build-vector-data-extension:
+    needs: [test-linux-vectordata, test-macos-vectordata, test-windows-vectordata]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
