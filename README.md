@@ -68,9 +68,13 @@ dotnet add package Faiss.NET.Native
 ##### CUDA
 ```bash
 dotnet add package Faiss.NET.Gpu.Native.Cuda # Linux only
-dotnet add package Faiss.NET.Native.Windows
+dotnet add package Faiss.NET.Gpu.Native.Cuda.Windows # Windows x64 only
 dotnet add package Faiss.NET.Native.MacOS
 ```
+
+On Windows without an NVIDIA GPU, or on Windows arm64, use `Faiss.NET.Native.Windows` instead of `Faiss.NET.Gpu.Native.Cuda.Windows`. Never install both.
+
+Make sure you got the [CUDA Toolkit](https://developer.nvidia.com/cuda-downloads) installed, CUDA >= 13.5 is required.
 
 ##### ROCm
 ```bash
@@ -301,6 +305,7 @@ Thus, the score is the number of different bits, so lower is better.
 | Backend      | Platform | x64 | arm64 |
 |--------------|----------|-----|-------|
 | **CUDA**     | Linux    | ✅  | ✅    |
+| **CUDA**     | Windows  | ✅  | ❌    |
 | **ROCm**     | Linux    | ✅  | ❌    |
 
 #### Supported CUDA GPUs
