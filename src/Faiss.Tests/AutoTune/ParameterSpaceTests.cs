@@ -145,7 +145,7 @@ public class ParameterSpaceTests
     private static IndexIVFFlat<IndexFlatL2> CreateIndex()
     {
         var quantizer = new IndexFlatL2(Dimensions);
-        var index = new IndexIVFFlat<IndexFlatL2>(quantizer, nlist: Nlist);
+        var index = new IndexIVFFlat<IndexFlatL2>(quantizer, nlist: Nlist, ownQuantizer: true);
 
         index.Train(256, Vectors.Random(seed: 160, count: 256, dimensions: Dimensions));
 
