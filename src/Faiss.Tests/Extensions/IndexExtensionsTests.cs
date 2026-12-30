@@ -89,7 +89,7 @@ public class IndexExtensionsTests
     [Fact]
     public void AddMappedSingle_AssignsTheGivenId()
     {
-        using var index = new IndexIDMap<IndexFlatL2>(new IndexFlatL2(Dimensions));
+        using var index = new IndexIDMap<IndexFlatL2>(new IndexFlatL2(Dimensions), takeOwnership: true);
         var vector = Vectors.Random(seed: 102, count: 1, dimensions: Dimensions);
 
         index.Add(vector, xid: 77);
@@ -106,7 +106,7 @@ public class IndexExtensionsTests
     [Fact]
     public void AddMappedList_AssignsIdsInOrder()
     {
-        using var index = new IndexIDMap<IndexFlatL2>(new IndexFlatL2(Dimensions));
+        using var index = new IndexIDMap<IndexFlatL2>(new IndexFlatL2(Dimensions), takeOwnership: true);
         var vectors = Vectors.Random(seed: 103, count: Count, dimensions: Dimensions);
 
         var chunks = new List<ReadOnlyMemory<float>>();
@@ -135,7 +135,7 @@ public class IndexExtensionsTests
     [Fact]
     public void AddMappedList_IdCountMustMatchVectorCount()
     {
-        using var index = new IndexIDMap<IndexFlatL2>(new IndexFlatL2(Dimensions));
+        using var index = new IndexIDMap<IndexFlatL2>(new IndexFlatL2(Dimensions), takeOwnership: true);
 
         var chunks = new List<ReadOnlyMemory<float>>
         {
@@ -151,7 +151,7 @@ public class IndexExtensionsTests
     [Fact]
     public void AddMappedList_VectorCountNeedNotRelateToDimensions()
     {
-        using var index = new IndexIDMap<IndexFlatL2>(new IndexFlatL2(Dimensions));
+        using var index = new IndexIDMap<IndexFlatL2>(new IndexFlatL2(Dimensions), takeOwnership: true);
         var vectors = Vectors.Random(seed: 117, count: 3, dimensions: Dimensions);
 
         var chunks = new List<ReadOnlyMemory<float>>
@@ -460,7 +460,7 @@ public class IndexExtensionsTests
     [Fact]
     public void AddMappedSingle_MoreThanOneVector_Throws()
     {
-        using var index = new IndexIDMap<IndexFlatL2>(new IndexFlatL2(Dimensions));
+        using var index = new IndexIDMap<IndexFlatL2>(new IndexFlatL2(Dimensions), takeOwnership: true);
 
         Assert.Equal("xids", Assert.Throws<ArgumentException>(() => index.Add(new float[2 * Dimensions], 7L)).ParamName);
         Assert.Equal(0, index.TotalCount);
@@ -469,7 +469,7 @@ public class IndexExtensionsTests
     [Fact]
     public void AddMappedList_IdsWithoutVectors_Throws()
     {
-        using var index = new IndexIDMap<IndexFlatL2>(new IndexFlatL2(Dimensions));
+        using var index = new IndexIDMap<IndexFlatL2>(new IndexFlatL2(Dimensions), takeOwnership: true);
 
         Assert.Equal("xids", Assert.Throws<ArgumentException>(() => index.Add(new List<ReadOnlyMemory<float>>(), new List<long> { 1 })).ParamName);
     }
@@ -564,7 +564,7 @@ public class IndexExtensionsTests
     [Fact]
     public void RemainingValidation_NamesTheArgument()
     {
-        using var map = new IndexIDMap<IndexFlatL2>(new IndexFlatL2(Dimensions));
+        using var map = new IndexIDMap<IndexFlatL2>(new IndexFlatL2(Dimensions), takeOwnership: true);
         using var index = new IndexFlatL2(Dimensions);
         index.Add(Count, Vectors.Random(seed: 120, count: Count, dimensions: Dimensions));
 
