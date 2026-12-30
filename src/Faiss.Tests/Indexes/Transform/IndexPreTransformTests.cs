@@ -35,7 +35,8 @@ public class IndexPreTransformTests
     public void Constructor_WithTransform_RegistersItInTheChain()
     {
         using var inner = new IndexFlatL2(Dimensions);
-        using var index = new IndexPreTransform<IndexFlatL2>(inner, new NormalizationTransform(Dimensions));
+        using var transform = new NormalizationTransform(Dimensions);
+        using var index = new IndexPreTransform<IndexFlatL2>(inner, transform);
 
         Assert.Single(index.TransformChain);
         Assert.IsType<NormalizationTransform>(index.TransformChain[0]);
@@ -45,7 +46,8 @@ public class IndexPreTransformTests
     public void Search_AppliesTheTransformToStoredVectorsAndQueries()
     {
         using var inner = new IndexFlatL2(Dimensions);
-        using var index = new IndexPreTransform<IndexFlatL2>(inner, new NormalizationTransform(Dimensions));
+        using var transform = new NormalizationTransform(Dimensions);
+        using var index = new IndexPreTransform<IndexFlatL2>(inner, transform);
 
         var vectors = Vectors.Random(seed: 251, count: Count, dimensions: Dimensions);
         index.Add(Count, vectors);
@@ -75,9 +77,11 @@ public class IndexPreTransformTests
     public void PrependTransform_PutsTheNewTransformFirst()
     {
         using var inner = new IndexFlatL2(Dimensions);
-        using var index = new IndexPreTransform<IndexFlatL2>(inner, new NormalizationTransform(Dimensions));
+        using var normalization = new NormalizationTransform(Dimensions);
+        using var centering = new CenteringTransform(Dimensions);
+        using var index = new IndexPreTransform<IndexFlatL2>(inner, normalization);
 
-        index.PrependTransform(new CenteringTransform(Dimensions));
+        index.PrependTransform(centering);
 
         Assert.Equal(2, index.TransformChain.Count);
         Assert.IsType<CenteringTransform>(index.TransformChain[0]);
@@ -88,7 +92,8 @@ public class IndexPreTransformTests
     public void Train_TrainsTheChainBeforeTheSubIndex()
     {
         using var inner = new IndexFlatL2(Dimensions);
-        using var index = new IndexPreTransform<IndexFlatL2>(inner, new CenteringTransform(Dimensions));
+        using var transform = new CenteringTransform(Dimensions);
+        using var index = new IndexPreTransform<IndexFlatL2>(inner, transform);
 
         Assert.False(index.IsTrained);
 
@@ -102,7 +107,8 @@ public class IndexPreTransformTests
     public void Reconstruct_AppliesTheReverseTransform()
     {
         using var inner = new IndexFlatL2(Dimensions);
-        using var index = new IndexPreTransform<IndexFlatL2>(inner, new CenteringTransform(Dimensions));
+        using var transform = new CenteringTransform(Dimensions);
+        using var index = new IndexPreTransform<IndexFlatL2>(inner, transform);
 
         var vectors = Vectors.Random(seed: 253, count: Count, dimensions: Dimensions);
         index.Train(Count, vectors);
@@ -115,7 +121,8 @@ public class IndexPreTransformTests
     public void SubIndexRemainsAccessibleThroughTheWrapper()
     {
         using var inner = new IndexFlatL2(Dimensions);
-        using var index = new IndexPreTransform<IndexFlatL2>(inner, new NormalizationTransform(Dimensions));
+        using var transform = new NormalizationTransform(Dimensions);
+        using var index = new IndexPreTransform<IndexFlatL2>(inner, transform);
 
         index.Add(Count, Vectors.Random(seed: 254, count: Count, dimensions: Dimensions));
 

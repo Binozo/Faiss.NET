@@ -213,9 +213,10 @@ public class IndexPreTransformOwnershipTests
     public void ViewOfAnotherIndex_AsSubIndex_IsRefused(bool ownSubIndex)
     {
         using var map = new IndexIDMap<IndexFlatL2>(new IndexFlatL2(Dimensions), takeOwnership: true);
+        using var transform = new NormalizationTransform(Dimensions);
 
         Assert.Throws<ArgumentException>(() => new IndexPreTransform<IndexFlatL2>(map.SubIndex, ownSubIndex));
-        Assert.Throws<ArgumentException>(() => new IndexPreTransform<IndexFlatL2>(map.SubIndex, new NormalizationTransform(Dimensions), ownSubIndex));
+        Assert.Throws<ArgumentException>(() => new IndexPreTransform<IndexFlatL2>(map.SubIndex, transform, ownSubIndex));
         Assert.Equal(Dimensions, map.SubIndex.Dimensions);
     }
 

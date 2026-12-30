@@ -381,7 +381,7 @@ public class IndexReplicasTests
     {
         const int dimensions = 4;
         var vectors = Vectors.Random(seed: 56, count: 2, dimensions: dimensions);
-        var member = new IndexIDMap2<IndexFlatL2>(new IndexFlatL2(dimensions));
+        var member = new IndexIDMap2<IndexFlatL2>(new IndexFlatL2(dimensions), takeOwnership: true);
         member.Add(2, vectors, [100, 101]);
 
         using var replicas = new IndexReplicas<IndexIDMap2<IndexFlatL2>>(dimensions);
@@ -402,8 +402,8 @@ public class IndexReplicasTests
     {
         const int dimensions = 4;
         using var replicas = new IndexReplicas<IndexIDMap2<IndexFlatL2>>(dimensions);
-        replicas.AddReplica(new IndexIDMap2<IndexFlatL2>(new IndexFlatL2(dimensions)));
-        replicas.AddReplica(new IndexIDMap2<IndexFlatL2>(new IndexFlatL2(dimensions)));
+        replicas.AddReplica(new IndexIDMap2<IndexFlatL2>(new IndexFlatL2(dimensions), takeOwnership: true));
+        replicas.AddReplica(new IndexIDMap2<IndexFlatL2>(new IndexFlatL2(dimensions), takeOwnership: true));
         var vectors = Vectors.Random(seed: 57, count: 3, dimensions: dimensions);
 
         replicas.Add(3, vectors, [100, 101, 102]);
@@ -434,8 +434,8 @@ public class IndexReplicasTests
     {
         const int dimensions = 4;
         using var replicas = new IndexReplicas<IndexIDMap2<IndexFlatL2>>(dimensions);
-        replicas.AddReplica(new IndexIDMap2<IndexFlatL2>(new IndexFlatL2(dimensions)));
-        replicas.AddReplica(new IndexIDMap2<IndexFlatL2>(new IndexFlatL2(dimensions)));
+        replicas.AddReplica(new IndexIDMap2<IndexFlatL2>(new IndexFlatL2(dimensions), takeOwnership: true));
+        replicas.AddReplica(new IndexIDMap2<IndexFlatL2>(new IndexFlatL2(dimensions), takeOwnership: true));
         var vectors = Vectors.Random(seed: 59, count: 3, dimensions: dimensions);
         replicas.Add(3, vectors, [100, 101, 102]);
 

@@ -120,7 +120,8 @@ public class IVFDirectMapTests
 
         index.Reconstruct(0, 2);
 
-        Assert.Equal(1, index.RemoveIds(IDSelector.Range(0, 1)));
+        using var selector = IDSelector.Range(0, 1);
+        Assert.Equal(1, index.RemoveIds(selector));
     }
 
     [Fact]
