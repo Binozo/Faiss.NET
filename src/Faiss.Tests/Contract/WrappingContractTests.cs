@@ -85,7 +85,7 @@ public class WrappingContractTests
         return index;
     }
 
-    private static FloatIndex RoundTrip(WrapCase c, FloatIndex original)
+    internal static FloatIndex RoundTrip(WrapCase c, FloatIndex original)
     {
         using var stream = new MemoryStream();
         IndexSerializer.Write((ISerializableFloatIndex)original, stream);
@@ -134,32 +134,6 @@ public class WrappingContractTests
             Assert.Equal(c.FirstLabel, labels[0]);
             FloatAssert.Equal(0f, distances[0]);
         }
-    }
-
-    /// <summary>
-    /// Exactly one owner per native object: disposed copies and copies left to the finalizer must both free once.
-    /// </summary>
-    [Theory]
-    [MemberData(nameof(Cases))]
-    public void WrappedCopies_FreeExactlyOnce_UnderGcPressure(WrapCase c)
-    {
-        for (var i = 0; i < 20; i++)
-        {
-            using (var original = c.Build())
-            {
-                c.CloneOf(original).Dispose();
-                RoundTrip(c, original).Dispose();
-
-                // Never disposed: only finalizers run.
-                _ = c.CloneOf(original).TotalCount;
-                _ = RoundTrip(c, original).TotalCount;
-            }
-        }
-
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
     }
 
     /// <summary>

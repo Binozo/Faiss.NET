@@ -156,7 +156,7 @@ public class RemoveIdsContractTests
     [Fact]
     public void IdMap_RemoveIds_OrdinalsAreNotUserIds()
     {
-        using var index = new IndexIDMap<IndexFlatL2>(new IndexFlatL2(Dimensions));
+        using var index = new IndexIDMap<IndexFlatL2>(new IndexFlatL2(Dimensions), takeOwnership: true);
         var vectors = Vectors.Random(seed: 126, count: 4, dimensions: Dimensions);
 
         index.Add(4, vectors, [100, 200, 300, 400]);

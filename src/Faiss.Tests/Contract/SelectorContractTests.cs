@@ -45,7 +45,8 @@ public class SelectorContractTests
     [Fact]
     public void Not_NegatesMembership()
     {
-        using var selector = IDSelector.Batch(2, 7).Not();
+        using var operand = IDSelector.Batch(2, 7);
+        using var selector = operand.Not();
 
         AssertMembership(selector, id => id is not (2 or 7));
     }

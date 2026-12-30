@@ -29,8 +29,8 @@ public class IdKeyedReconstructTests
 
     public static TheoryData<IdCase> Cases { get; } =
     [
-        new IdCase("IDMap2", () => new IndexIDMap2<IndexFlatL2>(new IndexFlatL2(Dimensions))),
-        new IdCase("PreTransform<IDMap2>", () => new IndexPreTransform<IndexIDMap2<IndexFlatL2>>(new IndexIDMap2<IndexFlatL2>(new IndexFlatL2(Dimensions)), new NormalizationTransform(Dimensions), ownSubIndex: true)),
+        new IdCase("IDMap2", () => new IndexIDMap2<IndexFlatL2>(new IndexFlatL2(Dimensions), takeOwnership: true)),
+        new IdCase("PreTransform<IDMap2>", () => new IndexPreTransform<IndexIDMap2<IndexFlatL2>>(new IndexIDMap2<IndexFlatL2>(new IndexFlatL2(Dimensions), takeOwnership: true), new NormalizationTransform(Dimensions), ownSubIndex: true)),
         new IdCase("Factory IDMap2,Flat", () => IndexFactory.Create<GenericFloatIndex>("IDMap2,Flat", Dimensions, MetricType.L2)),
         new IdCase("Deserialized PreTransform<IDMap2>", DeserializedPreTransform),
     ];
@@ -111,7 +111,7 @@ public class IdKeyedReconstructTests
 
     private static FloatIndex DeserializedPreTransform()
     {
-        using var original = new IndexPreTransform<IndexIDMap2<IndexFlatL2>>(new IndexIDMap2<IndexFlatL2>(new IndexFlatL2(Dimensions)), new NormalizationTransform(Dimensions), ownSubIndex: true);
+        using var original = new IndexPreTransform<IndexIDMap2<IndexFlatL2>>(new IndexIDMap2<IndexFlatL2>(new IndexFlatL2(Dimensions), takeOwnership: true), new NormalizationTransform(Dimensions), ownSubIndex: true);
         using var stream = new MemoryStream();
         IndexSerializer.Write(original, stream);
         stream.Position = 0;
