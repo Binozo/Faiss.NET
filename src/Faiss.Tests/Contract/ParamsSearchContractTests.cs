@@ -101,32 +101,6 @@ public class ParamsSearchContractTests
     }
 
     [Theory]
-    [MemberData(nameof(IndexCatalog.SelectorFloat), MemberType = typeof(IndexCatalog))]
-    public void NegatedSelector_ExcludesMatchingIds(IndexCase c)
-    {
-        const int k = 3;
-
-        using var index = c.CreateIndex();
-        var vectors = Populate(index, c);
-
-        using var selector = IDSelector.Batch(0, 1, 2).Not();
-        using var parameters = c.CreateParameters(selector);
-
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
-
-        var distances = new float[k];
-        var labels = new long[k];
-        Params(index).SearchWithParams(1, vectors.AsSpan(0, c.Dimensions), k, parameters, distances, labels);
-
-        long[] allowed = [3, 4, 5, 6, 7];
-        var expected = RankAllowed(c, vectors.AsSpan(0, c.Dimensions), vectors, allowed).Take(k).ToArray();
-
-        Assert.Equal(expected, labels);
-    }
-
-    [Theory]
     [MemberData(nameof(IndexCatalog.ParamsSearchFloat), MemberType = typeof(IndexCatalog))]
     public void InvalidArguments_Throw(IndexCase c)
     {
@@ -165,17 +139,17 @@ public class ParamsSearchContractTests
         Assert.Throws<ObjectDisposedException>(() => Params(index).SearchWithParams(1, vectors.AsSpan(0, c.Dimensions), 1, parameters, distances, labels));
     }
 
-    private static float[] Populate(FloatIndex index, IndexCase c)
+    internal static float[] Populate(FloatIndex index, IndexCase c)
     {
         var vectors = Vectors.Random(seed: 11, count: Count, dimensions: c.Dimensions);
         Assert.IsAssignableFrom<IIDSequentialFloatIndex>(index).Add(Count, vectors);
         return vectors;
     }
 
-    private static IParamsFloatSearchIndex Params(FloatIndex index) => Assert.IsAssignableFrom<IParamsFloatSearchIndex>(index);
+    internal static IParamsFloatSearchIndex Params(FloatIndex index) => Assert.IsAssignableFrom<IParamsFloatSearchIndex>(index);
 
     /// <summary>Allowed ids ranked exactly as faiss would rank them for the case metric.</summary>
-    private static IEnumerable<long> RankAllowed(IndexCase c, ReadOnlySpan<float> query, float[] vectors, long[] allowed)
+    internal static IEnumerable<long> RankAllowed(IndexCase c, ReadOnlySpan<float> query, float[] vectors, long[] allowed)
     {
         var scored = new List<(long Id, float Score)>(allowed.Length);
         foreach (var id in allowed)

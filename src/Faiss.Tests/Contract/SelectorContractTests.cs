@@ -82,18 +82,6 @@ public class SelectorContractTests
     }
 
     [Fact]
-    public void Composition_RootsBorrowedOperandAcrossCollection()
-    {
-        using var selector = IDSelector.Batch(1, 2).Not();
-
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
-
-        AssertMembership(selector, id => id is not (1 or 2));
-    }
-
-    [Fact]
     public void Bitmap_ReportsByteLength()
     {
         using var selector = new IDSelectorBitmap([0xFF, 0x00, 0x0F]);
@@ -110,7 +98,7 @@ public class SelectorContractTests
         Assert.Throws<ObjectDisposedException>(() => selector.IsMember(1));
     }
 
-    private static void AssertMembership(IDSelector selector, Func<long, bool> expected)
+    internal static void AssertMembership(IDSelector selector, Func<long, bool> expected)
     {
         for (long id = 0; id < Ids; id++)
         {

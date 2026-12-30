@@ -15,7 +15,7 @@ namespace Faiss.Tests.Contract;
 
 public class OwnershipContractTests
 {
-    private const int Dimensions = 4;
+    internal const int Dimensions = 4;
 
     public sealed record OwnershipCase(string Name, Func<IndexFlatL2, bool, FloatIndex> Attach, Func<FloatIndex, bool> ReadFlag)
     {
@@ -106,23 +106,6 @@ public class OwnershipContractTests
         GC.Collect();
         GC.WaitForPendingFinalizers();
     }
-
-    [Theory]
-    [MemberData(nameof(Cases))]
-    public void Owning_NeverDisposed_IsSafeUnderGcPressure(OwnershipCase c)
-    {
-        for (var i = 0; i < 50; i++)
-        {
-            AttachAndAbandon(c);
-        }
-
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-    }
-
-    private static void AttachAndAbandon(OwnershipCase c) => _ = c.Attach(new IndexFlatL2(Dimensions), true).TotalCount;
 
     [Theory]
     [MemberData(nameof(Cases))]
