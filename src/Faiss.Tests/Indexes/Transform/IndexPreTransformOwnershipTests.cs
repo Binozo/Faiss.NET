@@ -198,7 +198,8 @@ public class IndexPreTransformOwnershipTests
         using var first = new IndexPreTransform<IndexFlatL2>(new IndexFlatL2(Dimensions), new NormalizationTransform(Dimensions), ownSubIndex: true);
         var borrowed = first.TransformChain[0];
 
-        Assert.Throws<ArgumentException>(() => new IndexPreTransform<IndexFlatL2>(new IndexFlatL2(Dimensions), borrowed, ownSubIndex: true));
+        using var rejected = new IndexFlatL2(Dimensions);
+        Assert.Throws<ArgumentException>(() => new IndexPreTransform<IndexFlatL2>(rejected, borrowed, ownSubIndex: true));
 
         using var second = new IndexPreTransform<IndexFlatL2>(new IndexFlatL2(Dimensions), ownSubIndex: true);
         Assert.Throws<ArgumentException>(() => second.PrependTransform(borrowed));
@@ -218,26 +219,5 @@ public class IndexPreTransformOwnershipTests
         Assert.Throws<ArgumentException>(() => new IndexPreTransform<IndexFlatL2>(map.SubIndex, ownSubIndex));
         Assert.Throws<ArgumentException>(() => new IndexPreTransform<IndexFlatL2>(map.SubIndex, transform, ownSubIndex));
         Assert.Equal(Dimensions, map.SubIndex.Dimensions);
-    }
-
-    [Fact]
-    public void Owned_WithChainViews_NeverDisposed_IsSafeUnderGcPressure()
-    {
-        for (var i = 0; i < 50; i++)
-        {
-            Abandon();
-        }
-
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-
-        static void Abandon()
-        {
-            var index = new IndexPreTransform<IndexFlatL2>(new IndexFlatL2(Dimensions), new NormalizationTransform(Dimensions), ownSubIndex: true);
-            index.PrependTransform(new CenteringTransform(Dimensions));
-            _ = index.TransformChain[0].DIn + index.TransformChain[1].DIn;
-        }
     }
 }

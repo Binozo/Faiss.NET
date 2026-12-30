@@ -66,7 +66,8 @@ public class IVFDirectMapTests
         reconstruct.Reconstruct(0, 2);
         Assert.Throws<FaissNativeException>(() => reconstruct.Reconstruct(0));
 
-        Assert.Equal(1, Assert.IsAssignableFrom<IIDRemovableFloatIndex>(index).RemoveIds(IDSelector.Range(0, 1)));
+        using var selector = IDSelector.Range(0, 1);
+        Assert.Equal(1, Assert.IsAssignableFrom<IIDRemovableFloatIndex>(index).RemoveIds(selector));
         Assert.Equal(GappedIds.Length - 1, index.TotalCount);
     }
 

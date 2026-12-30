@@ -95,7 +95,7 @@ public class IndexReplicasTests
         using var replicas = new IndexReplicas<IndexFlatL2>(4);
         replicas.AddReplica(new IndexFlatL2(4));
 
-        var mismatched = new IndexFlatL2(8);
+        using var mismatched = new IndexFlatL2(8);
 
         Assert.Throws<ArgumentException>(() => replicas.AddReplica(mismatched));
     }

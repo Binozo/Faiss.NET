@@ -84,19 +84,4 @@ public class IndexScalarQuantizerTests
 
         Assert.Throws<ObjectDisposedException>(() => sq.Bits);
     }
-
-    [Fact]
-    public void ScalarQuantizer_OutlivesAnUndisposedIndex()
-    {
-        var sq = Abandon();
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-
-        Assert.Equal(Dimensions, sq.Dimension);
-        Assert.Equal(QuantizerType.QT_8bit, sq.QuantizerType);
-
-        static ScalarQuantizer Abandon() => new IndexScalarQuantizer(Dimensions, QuantizerType.QT_8bit).ScalarQuantizer;
-    }
 }

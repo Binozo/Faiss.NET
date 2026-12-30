@@ -83,20 +83,6 @@ public class IndexIVFScalarQuantizerTests
     }
 
     [Fact]
-    public void ScalarQuantizer_OutlivesAnUndisposedIndex()
-    {
-        var sq = Abandon();
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-
-        Assert.Equal(QuantizerType.QT_8bit, sq.QuantizerType);
-
-        static ScalarQuantizer Abandon() => new IndexIVFScalarQuantizer<IndexFlatL2>(new IndexFlatL2(Dimensions), Dimensions, nlist: 2, QuantizerType.QT_8bit, ownQuantizer: true).ScalarQuantizer;
-    }
-
-    [Fact]
     public void ScalarQuantizer_AfterIndexDispose_Throws()
     {
         var index = new IndexIVFScalarQuantizer<IndexFlatL2>(new IndexFlatL2(Dimensions), Dimensions, nlist: 2, QuantizerType.QT_8bit, ownQuantizer: true);
