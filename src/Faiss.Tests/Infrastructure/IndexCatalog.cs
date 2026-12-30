@@ -35,7 +35,7 @@ public static class IndexCatalog
         },
 
         // Probing every list makes IVF exhaustive, thus it allows exact-search contracts. Also, the storage is unquantized so reconstruction is bit-exact.
-        new("IVFFlatL2", 4, MetricType.L2, d => Exhaustive(new IndexIVFFlat<IndexFlatL2>(new IndexFlatL2(d), 2)),
+        new("IVFFlatL2", 4, MetricType.L2, d => Exhaustive(new IndexIVFFlat<IndexFlatL2>(new IndexFlatL2(d), 2, ownQuantizer: true)),
             IndexCapabilities.SequentialAdd | IndexCapabilities.AddWithIds | IndexCapabilities.Train | IndexCapabilities.Clone | IndexCapabilities.Serialize | IndexCapabilities.Reconstruct | IndexCapabilities.Codes |
             IndexCapabilities.Exact | IndexCapabilities.SelectorSearch | IndexCapabilities.RangeSearch | IndexCapabilities.ParamsSearch | IndexCapabilities.RemoveIds | IndexCapabilities.RemoveKeepsIds)
         {
@@ -47,9 +47,9 @@ public static class IndexCatalog
             EnableReconstruct = i => ((IndexIVFFlat<IndexFlatL2>)i).DirectMap = true,
         },
 
-        new("IDMapFlatL2", 4, MetricType.L2, d => new IndexIDMap<IndexFlatL2>(new IndexFlatL2(d)), IndexCapabilities.AddWithIds | IndexCapabilities.RemoveIds | IndexCapabilities.RemoveKeepsIds),
+        new("IDMapFlatL2", 4, MetricType.L2, d => new IndexIDMap<IndexFlatL2>(new IndexFlatL2(d), takeOwnership: true), IndexCapabilities.AddWithIds | IndexCapabilities.RemoveIds | IndexCapabilities.RemoveKeepsIds),
 
-        new("IDMap2FlatL2", 4, MetricType.L2, d => new IndexIDMap2<IndexFlatL2>(new IndexFlatL2(d)), IndexCapabilities.AddWithIds | IndexCapabilities.RemoveIds | IndexCapabilities.RemoveKeepsIds),
+        new("IDMap2FlatL2", 4, MetricType.L2, d => new IndexIDMap2<IndexFlatL2>(new IndexFlatL2(d), takeOwnership: true), IndexCapabilities.AddWithIds | IndexCapabilities.RemoveIds | IndexCapabilities.RemoveKeepsIds),
 
         new("HNSWFlatL2", 4, MetricType.L2, d => new IndexHNSWFlat(d, m: 16), HNSW)
         {
